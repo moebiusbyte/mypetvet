@@ -18,10 +18,19 @@
         dl { display: grid; grid-template-columns: 160px 1fr; gap: .4rem; }
         dt { font-weight: 600; }
         .muted { color: #6b7280; }
+        header nav a { margin-left: 1.5rem; font-weight: 400; }
+        table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+        th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #e5e7eb; }
+        tr.inativa td { color: #9ca3af; }
+        fieldset { border: 1px solid #e5e7eb; border-radius: 4px; margin: 1rem 0; padding: .5rem 1rem 1rem; }
+        legend { font-weight: 600; padding: 0 .3rem; }
+        .erro-campo { color: #9b1c1c; font-size: .9rem; margin-top: .2rem; }
+        form.inline { margin: 0; }
+        form.inline button, button.secundario { margin: 0; padding: .3rem .8rem; background: #fff; color: #0f766e; border: 1px solid #0f766e; }
     </style>
 </head>
 <body>
-<header><a href="/">MyPetVet Clínica</a></header>
+<header><a href="/">MyPetVet Clínica</a><nav style="display:inline"><a href="/pets/consulta">Consultar pet</a><a href="/clinicas">Clínicas</a></nav></header>
 <main>
     {% block conteudo %}{% endblock %}
 </main>

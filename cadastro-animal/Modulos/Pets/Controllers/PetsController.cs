@@ -1,4 +1,6 @@
 using CadastroAnimal.Core;
+using CadastroAnimal.Integracoes.ClinicaWeb;
+using CadastroAnimal.Modulos.Acesso.Services;
 using CadastroAnimal.Modulos.Pets.Contratos;
 using CadastroAnimal.Modulos.Pets.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -25,6 +27,14 @@ public class PetsController(PetService pets) : ControllerBase
         catch (MicrochipDuplicadoException e)
         {
             return Conflict(Problema(e.Message));
+        }
+        catch (ClinicaInvalidaException e)
+        {
+            return UnprocessableEntity(Problema(e.Message));
+        }
+        catch (ClinicaWebIndisponivelException e)
+        {
+            return StatusCode(503, Problema(e.Message));
         }
     }
 

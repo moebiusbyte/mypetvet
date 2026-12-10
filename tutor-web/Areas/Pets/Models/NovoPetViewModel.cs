@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using TutorWeb.Core;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using TutorWeb.Integracoes.ClinicaWeb;
 
 namespace TutorWeb.Areas.Pets.Models;
 
@@ -24,6 +25,10 @@ public class NovoPetViewModel
     [Display(Name = "Clínicas autorizadas a consultar")]
     public List<string> ClinicasAutorizadas { get; set; } = [];
 
-    // Preenchido pelo controller para montar os checkboxes.
-    public List<ClinicaDemo> ClinicasDisponiveis { get; set; } = [];
+    // Preenchidos pelo service a partir da Clínica Web (não vêm do formulário).
+    [BindNever]
+    public List<ClinicaResumo> ClinicasDisponiveis { get; set; } = [];
+
+    [BindNever]
+    public string? AvisoClinicas { get; set; }
 }

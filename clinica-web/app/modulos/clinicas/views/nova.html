@@ -1,0 +1,45 @@
+{% extends "core/base.html" %}
+{% block titulo %}Cadastrar clínica{% endblock %}
+
+{% macro campo(nome, rotulo, obrigatorio=false, tipo="text", dica="") %}
+<label for="{{ nome }}">{{ rotulo }}{% if obrigatorio %} *{% endif %}</label>
+<input id="{{ nome }}" name="{{ nome }}" type="{{ tipo }}" value="{{ form.get(nome, '') }}" placeholder="{{ dica }}">
+{% if erros.get(nome) %}<div class="erro-campo">{{ erros[nome] }}</div>{% endif %}
+{% endmacro %}
+
+{% block conteudo %}
+<h1>Cadastrar clínica</h1>
+<p class="muted">Feito pelo administrador da clínica. * obrigatório.</p>
+
+<form method="post" action="/clinicas/nova">
+    <fieldset>
+        <legend>Identificação</legend>
+        {{ campo("nome_fantasia", "Nome fantasia", true) }}
+        {{ campo("razao_social", "Razão social") }}
+        {{ campo("cnpj", "CNPJ", true, dica="00.000.000/0000-00") }}
+    </fieldset>
+
+    <fieldset>
+        <legend>Contato (telefone ou e-mail)</legend>
+        {{ campo("telefone", "Telefone", dica="(19) 99999-9999") }}
+        {{ campo("email", "E-mail", tipo="email") }}
+    </fieldset>
+
+    <fieldset>
+        <legend>Endereço</legend>
+        {{ campo("cep", "CEP", dica="00000-000") }}
+        {{ campo("logradouro", "Logradouro") }}
+        {{ campo("numero", "Número") }}
+        {{ campo("bairro", "Bairro") }}
+        {{ campo("cidade", "Cidade", true) }}
+        <label for="uf">UF *</label>
+        <select id="uf" name="uf">
+            <option value="">—</option>
+            {% for uf in ufs %}<option {% if form.get('uf') == uf %}selected{% endif %}>{{ uf }}</option>{% endfor %}
+        </select>
+        {% if erros.get("uf") %}<div class="erro-campo">{{ erros["uf"] }}</div>{% endif %}
+    </fieldset>
+
+    <button type="submit">Cadastrar</button>
+</form>
+{% endblock %}
