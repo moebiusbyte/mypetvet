@@ -1,0 +1,29 @@
+using System.ComponentModel.DataAnnotations;
+using TutorWeb.Core;
+
+namespace TutorWeb.Areas.Pets.Models;
+
+// Dados do formulário "Cadastrar pet".
+public class NovoPetViewModel
+{
+    [Required(ErrorMessage = "Informe o nome."), StringLength(100)]
+    public string Nome { get; set; } = "";
+
+    [Required(ErrorMessage = "Informe a espécie."), StringLength(50)]
+    public string Especie { get; set; } = "";
+
+    [StringLength(100)]
+    public string? Raca { get; set; }
+
+    [Display(Name = "Data de nascimento"), DataType(DataType.Date)]
+    public DateOnly? DataNascimento { get; set; }
+
+    [StringLength(30)]
+    public string? Microchip { get; set; }
+
+    [Display(Name = "Clínicas autorizadas a consultar")]
+    public List<string> ClinicasAutorizadas { get; set; } = [];
+
+    // Preenchido pelo controller para montar os checkboxes.
+    public List<ClinicaDemo> ClinicasDisponiveis { get; set; } = [];
+}

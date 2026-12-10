@@ -2,3 +2,11 @@
 .env
 .env.*
 !.env.example
+
+# Build .NET
+bin/
+obj/
+
+# Python
+.venv/
+__pycache__/
