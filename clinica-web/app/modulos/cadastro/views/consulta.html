@@ -38,5 +38,6 @@
     <dt>Tutor</dt><dd>{{ p.tutor_nome or "—" }}</dd>
     <dt>ID</dt><dd><code>{{ p.id }}</code></dd>
 </dl>
+<p><a id="abrir-prontuario" href="/prontuario?clinica_id={{ clinica_id }}&pet_id={{ p.id }}">Abrir prontuário →</a></p>
 {% endif %}
 {% endblock %}

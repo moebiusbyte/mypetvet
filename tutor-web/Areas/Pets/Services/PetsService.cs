@@ -33,4 +33,18 @@ public class PetsService(CadastroAnimalClient cadastro, ClinicaWebClient clinica
     public Task<PetResponse?> ConsultarAsync(Guid id, Guid tutorId) => cadastro.ConsultarPetAsync(id, tutorId);
 
     public Task<List<PetResponse>> MeusPetsAsync(Guid tutorId) => cadastro.ListarMeusPetsAsync(tutorId);
+
+    // Histórico clínico vindo da Clínica Web (ADR-004). Se ela estiver fora, a página
+    // do pet continua abrindo e mostra só o aviso no lugar do histórico.
+    public async Task<(List<AtendimentoHistorico> Atendimentos, string? Aviso)> HistoricoAsync(Guid petId, Guid tutorId)
+    {
+        try
+        {
+            return (await clinicas.HistoricoAsync(petId, tutorId), null);
+        }
+        catch (ClinicaWebIndisponivelException e)
+        {
+            return ([], e.Message);
+        }
+    }
 }

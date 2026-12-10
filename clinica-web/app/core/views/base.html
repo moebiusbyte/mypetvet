@@ -8,9 +8,9 @@
         body { font-family: system-ui, sans-serif; margin: 0; color: #1f2933; }
         header { background: #0f766e; color: #fff; padding: .8rem 1.5rem; }
         header a { color: #fff; text-decoration: none; font-weight: 600; }
-        main { max-width: 760px; padding: 1.5rem; }
+        main { max-width: 960px; padding: 1.5rem; }
         label { display: block; margin: .8rem 0 .3rem; font-weight: 600; }
-        input, select { padding: .45rem; width: 100%; max-width: 420px; box-sizing: border-box; }
+        input, select, textarea { padding: .45rem; width: 100%; max-width: 420px; box-sizing: border-box; }
         button { margin-top: 1rem; padding: .5rem 1.2rem; background: #0f766e; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
         .aviso { padding: .8rem 1rem; border-radius: 4px; margin: 1rem 0; }
         .erro { background: #fde8e8; color: #9b1c1c; }
@@ -26,11 +26,16 @@
         legend { font-weight: 600; padding: 0 .3rem; }
         .erro-campo { color: #9b1c1c; font-size: .9rem; margin-top: .2rem; }
         form.inline { margin: 0; }
+        table.itens input { max-width: none; }
+        table.itens th, table.itens td { padding: .3rem; }
+        textarea { font: inherit; }
+        details.versao { border-left: 3px solid #e5e7eb; padding: .3rem .8rem; margin: .6rem 0; }
+        details.versao summary { cursor: pointer; }
         form.inline button, button.secundario { margin: 0; padding: .3rem .8rem; background: #fff; color: #0f766e; border: 1px solid #0f766e; }
     </style>
 </head>
 <body>
-<header><a href="/">MyPetVet Clínica</a><nav style="display:inline"><a href="/pets/consulta">Consultar pet</a><a href="/pets/novo">Cadastrar pet</a><a href="/clinicas">Clínicas</a></nav></header>
+<header><a href="/">MyPetVet Clínica</a><nav style="display:inline"><a href="/pets/consulta">Consultar pet</a><a href="/pets/novo">Cadastrar pet</a><a href="/prontuario">Prontuário</a><a href="/veterinarios">Veterinários</a><a href="/clinicas">Clínicas</a></nav></header>
 <main>
     {% block conteudo %}{% endblock %}
 </main>

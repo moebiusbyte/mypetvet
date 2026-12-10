@@ -1,0 +1,43 @@
+{# Partes de tela do receituário, usadas pelas telas do prontuário. #}
+
+{% macro campos_itens(linhas, erros) %}
+<fieldset id="receita">
+    <legend>Receita</legend>
+    <p class="muted">Deixe as linhas em branco se não houver prescrição. Obrigatórios por item: medicamento, dose e frequência.</p>
+    <table class="itens">
+        <thead><tr><th>Medicamento</th><th>Dose</th><th>Via</th><th>Frequência</th><th>Duração</th><th>Observações</th></tr></thead>
+        <tbody>
+        {% for item in linhas %}{% set i = loop.index0 %}
+            <tr>
+            {% for campo in ["medicamento", "dose", "via", "frequencia", "duracao", "observacoes"] %}
+                <td>
+                    <input name="itens-{{ i }}-{{ campo }}" value="{{ item[campo] or '' }}" aria-label="{{ campo }} do item {{ i + 1 }}">
+                    {% set chave = "itens-" ~ i ~ "-" ~ campo %}
+                    {% if erros[chave] %}<div class="erro-campo">{{ erros[chave] }}</div>{% endif %}
+                </td>
+            {% endfor %}
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</fieldset>
+{% endmacro %}
+
+{% macro tabela_itens(itens) %}
+<table class="itens">
+    <thead><tr><th>#</th><th>Medicamento</th><th>Dose</th><th>Via</th><th>Frequência</th><th>Duração</th><th>Observações</th></tr></thead>
+    <tbody>
+    {% for item in itens %}
+        <tr>
+            <td>{{ loop.index }}</td>
+            <td>{{ item.medicamento }}</td>
+            <td>{{ item.dose }}</td>
+            <td>{{ item.via or "—" }}</td>
+            <td>{{ item.frequencia }}</td>
+            <td>{{ item.duracao or "—" }}</td>
+            <td>{{ item.observacoes or "—" }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}

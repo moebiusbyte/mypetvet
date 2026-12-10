@@ -71,6 +71,7 @@ public class PetsController(PetsService pets, TutorAtual tutorAtual) : Controlle
             var pet = await pets.ConsultarAsync(id, TutorId);
             if (pet is null) return NotFound();
             ViewData["Novo"] = novo;
+            (ViewData["Historico"], ViewData["AvisoHistorico"]) = await pets.HistoricoAsync(id, TutorId);
             return View(pet);
         }
         catch (CadastroAnimalException e)
