@@ -33,15 +33,15 @@ class DadosRecusados(Exception):
         self.erros = erros or {}
 
 
-def _headers(clinica_id: str) -> dict[str, str]:
+def _headers(ator_id: str, tipo: str = "clinica") -> dict[str, str]:
     # Identidade de teste (ver cadastro-animal/Core/AtorDeTeste.cs).
-    return {"X-Ator-Tipo": "clinica", "X-Ator-Id": clinica_id}
+    return {"X-Ator-Tipo": tipo, "X-Ator-Id": ator_id}
 
 
-async def _chamar(metodo: str, caminho: str, clinica_id: str, **kwargs) -> httpx.Response:
+async def _chamar(metodo: str, caminho: str, clinica_id: str, tipo: str = "clinica", **kwargs) -> httpx.Response:
     try:
         async with httpx.AsyncClient(base_url=CADASTRO_ANIMAL_URL, timeout=TIMEOUT) as http:
-            resp = await http.request(metodo, caminho, headers=_headers(clinica_id), **kwargs)
+            resp = await http.request(metodo, caminho, headers=_headers(clinica_id, tipo), **kwargs)
     except httpx.HTTPError as e:
         raise CadastroAnimalIndisponivel() from e
     if resp.status_code == 503 or resp.status_code >= 500:
@@ -56,8 +56,12 @@ def _detalhe(resp: httpx.Response) -> str:
         return ""
 
 
-async def consultar_pet(pet_id: UUID, clinica_id: str) -> dict:
-    resp = await _chamar("GET", f"pets/{pet_id}", clinica_id)
+async def consultar_pet(pet_id: UUID, ator_id: str, tipo: str = "clinica") -> dict:
+    """Consulta o pet como uma clínica (padrão) ou como um tutor (tipo="tutor").
+
+    O Cadastro Animal decide o acesso: clínica autorizada ou tutor vigente.
+    """
+    resp = await _chamar("GET", f"pets/{pet_id}", ator_id, tipo)
     if resp.status_code == 403:
         raise AcessoNegado()
     if resp.status_code == 404:

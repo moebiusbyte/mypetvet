@@ -1,0 +1,46 @@
+{% extends "core/base.html" %}
+{% block titulo %}Prontuário{% endblock %}
+{% block conteudo %}
+<h1>Prontuário</h1>
+<p class="muted">Histórico clínico consolidado do pet, de todas as clínicas. Só aparece para clínicas autorizadas pelo tutor.</p>
+
+<form method="get" action="/prontuario">
+    <label for="clinica_id">Agindo como</label>
+    <select id="clinica_id" name="clinica_id">
+        {% for c in clinicas %}
+        <option value="{{ c.id }}" {% if c.id|string == clinica_id %}selected{% endif %}>{{ c.nome_fantasia }} · {{ c.cidade }}/{{ c.uf }}</option>
+        {% endfor %}
+    </select>
+    <label for="pet_id">ID MyPetVet do pet</label>
+    <input id="pet_id" name="pet_id" value="{{ pet_id }}" placeholder="ex.: 0193b7c2-...">
+    <button type="submit">Abrir prontuário</button>
+</form>
+
+{% if erro %}<div class="aviso erro" id="prontuario-erro">{{ erro }}</div>{% endif %}
+
+{% if pet %}
+<h2 id="pet-nome">{{ pet.nome }} <span class="muted">· {{ pet.especie }}{% if pet.raca %} · {{ pet.raca }}{% endif %}</span></h2>
+<p class="muted">Tutor: {{ pet.tutor_nome or "—" }} · Microchip: {{ pet.microchip or "—" }}</p>
+<p><a href="/prontuario/novo?clinica_id={{ clinica_id }}&pet_id={{ pet.id }}">+ Novo atendimento</a></p>
+
+{% if atendimentos %}
+<table id="historico">
+    <thead><tr><th>Data</th><th>Clínica</th><th>Veterinário</th><th>Motivo</th><th>Diagnóstico</th><th>Receita</th></tr></thead>
+    <tbody>
+    {% for a in atendimentos %}{% set v = vets[a.veterinario_id] %}
+        <tr>
+            <td><a href="/prontuario/atendimentos/{{ a.id }}?clinica_id={{ clinica_id }}">{{ a.data.strftime("%d/%m/%Y") }}</a></td>
+            <td>{{ nomes_clinicas[a.clinica_id] }}{% if a.clinica_id|string == clinica_id %} <span class="muted">(esta)</span>{% endif %}</td>
+            <td>{{ v.nome if v else "—" }}</td>
+            <td>{{ a.motivo }}{% if a.versao > 1 %} <span class="muted">(editado)</span>{% endif %}</td>
+            <td>{{ a.diagnostico or "—" }}</td>
+            <td>{% if receitas.get(a.id) %}{{ receitas[a.id].itens|length }} item(ns){% else %}—{% endif %}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="muted">Nenhum atendimento registrado ainda.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

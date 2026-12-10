@@ -1,0 +1,67 @@
+{% extends "core/base.html" %}
+{% from "receituario/_macros.html" import campos_itens %}
+{% block titulo %}{{ "Editar atendimento" if at else "Novo atendimento" }}{% endblock %}
+{% block conteudo %}
+<h1>{{ "Editar atendimento" if at else "Novo atendimento" }}</h1>
+<p class="muted">{{ pet.nome }} · {{ pet.especie }} · atendido por {{ clinica.nome_fantasia if clinica else "—" }}</p>
+
+{% if erro %}<div class="aviso erro" id="form-erro">{{ erro }}</div>{% endif %}
+{% if erros %}<div class="aviso erro">Corrija os campos destacados.</div>{% endif %}
+
+{% if not veterinarios %}
+<div class="aviso erro">Esta clínica não tem veterinário ativo. <a href="/veterinarios?clinica_id={{ clinica_id }}">Cadastre um veterinário</a> primeiro.</div>
+{% endif %}
+
+<form method="post" action="{{ '/prontuario/atendimentos/' ~ at.id ~ '/editar' if at else '/prontuario/novo' }}">
+    <input type="hidden" name="clinica_id" value="{{ clinica_id }}">
+    <input type="hidden" name="pet_id" value="{{ pet.id }}">
+    {% if at %}
+    <input type="hidden" name="versao" value="{{ form.versao }}">
+    <input type="hidden" name="receita_versao" value="{{ receita_versao }}">
+    {% endif %}
+
+    {% set campo_vet = "editor_id" if at else "veterinario_id" %}
+    <label for="{{ campo_vet }}">{{ "Quem está editando" if at else "Veterinário responsável" }}</label>
+    <select id="{{ campo_vet }}" name="{{ campo_vet }}">
+        <option value="">—</option>
+        {% for v in veterinarios %}
+        <option value="{{ v.id }}" {% if form[campo_vet] == v.id|string %}selected{% endif %}>{{ v.rotulo }}</option>
+        {% endfor %}
+    </select>
+    {% if erros[campo_vet] %}<div class="erro-campo">{{ erros[campo_vet] }}</div>{% endif %}
+    {% if at %}<p class="muted">A edição guarda a versão anterior, com data e autor.</p>{% endif %}
+
+    <fieldset>
+        <legend>Atendimento</legend>
+        <label for="data">Data</label>
+        <input id="data" name="data" type="date" value="{{ form.data or '' }}">
+        {% if erros.data %}<div class="erro-campo">{{ erros.data }}</div>{% endif %}
+
+        <label for="motivo">Motivo</label>
+        <input id="motivo" name="motivo" value="{{ form.motivo or '' }}" maxlength="300" placeholder="ex.: vacinação anual, vômito há 2 dias">
+        {% if erros.motivo %}<div class="erro-campo">{{ erros.motivo }}</div>{% endif %}
+
+        <label for="anamnese">Anamnese</label>
+        <textarea id="anamnese" name="anamnese" rows="3">{{ form.anamnese or '' }}</textarea>
+
+        <label for="peso_kg">Peso (kg)</label>
+        <input id="peso_kg" name="peso_kg" value="{{ form.peso_kg or '' }}" inputmode="decimal" placeholder="ex.: 23,5">
+        {% if erros.peso_kg %}<div class="erro-campo">{{ erros.peso_kg }}</div>{% endif %}
+
+        <label for="temperatura_c">Temperatura (°C)</label>
+        <input id="temperatura_c" name="temperatura_c" value="{{ form.temperatura_c or '' }}" inputmode="decimal" placeholder="ex.: 38,5">
+        {% if erros.temperatura_c %}<div class="erro-campo">{{ erros.temperatura_c }}</div>{% endif %}
+
+        <label for="diagnostico">Diagnóstico</label>
+        <textarea id="diagnostico" name="diagnostico" rows="2">{{ form.diagnostico or '' }}</textarea>
+
+        <label for="conduta">Conduta</label>
+        <textarea id="conduta" name="conduta" rows="2">{{ form.conduta or '' }}</textarea>
+    </fieldset>
+
+    {{ campos_itens(linhas, erros) }}
+
+    <button type="submit">{{ "Salvar alterações" if at else "Registrar atendimento" }}</button>
+    <a href="{{ '/prontuario/atendimentos/' ~ at.id ~ '?clinica_id=' ~ clinica_id if at else '/prontuario?clinica_id=' ~ clinica_id ~ '&pet_id=' ~ pet.id }}">Cancelar</a>
+</form>
+{% endblock %}

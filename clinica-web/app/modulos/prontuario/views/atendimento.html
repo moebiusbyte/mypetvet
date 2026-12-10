@@ -1,0 +1,61 @@
+{% extends "core/base.html" %}
+{% from "receituario/_macros.html" import tabela_itens %}
+{% block titulo %}Atendimento{% endblock %}
+{% block conteudo %}
+<p><a href="/prontuario?clinica_id={{ clinica_id }}&pet_id={{ at.pet_id }}">← Prontuário de {{ pet.nome }}</a></p>
+<h1>Atendimento de {{ at.data.strftime("%d/%m/%Y") }}</h1>
+
+{% if salvo %}<div class="aviso ok" id="aviso-salvo">Atendimento salvo.</div>{% endif %}
+
+<dl id="atendimento">
+    <dt>Pet</dt><dd>{{ pet.nome }} · {{ pet.especie }}</dd>
+    <dt>Clínica</dt><dd>{{ clinica_autora.nome_fantasia if clinica_autora else "—" }}</dd>
+    <dt>Veterinário</dt><dd>{{ vet.rotulo if vet else "—" }}</dd>
+    <dt>Motivo</dt><dd>{{ at.motivo }}</dd>
+    <dt>Anamnese</dt><dd>{{ at.anamnese or "—" }}</dd>
+    <dt>Peso</dt><dd>{{ (at.peso_kg|string).replace(".", ",") ~ " kg" if at.peso_kg is not none else "—" }}</dd>
+    <dt>Temperatura</dt><dd>{{ (at.temperatura_c|string).replace(".", ",") ~ " °C" if at.temperatura_c is not none else "—" }}</dd>
+    <dt>Diagnóstico</dt><dd>{{ at.diagnostico or "—" }}</dd>
+    <dt>Conduta</dt><dd>{{ at.conduta or "—" }}</dd>
+    <dt>Versão</dt><dd id="versao">{{ at.versao }}</dd>
+</dl>
+
+<h2>Receita</h2>
+{% if itens %}
+<p class="muted">Emitida em {{ (receita.emitida_em|local).strftime("%d/%m/%Y %H:%M") }}{% if receita.versao > 1 %} · versão {{ receita.versao }}{% endif %}</p>
+<div id="receita">{{ tabela_itens(itens) }}</div>
+{% else %}
+<p class="muted">Sem receita neste atendimento.</p>
+{% endif %}
+
+{% if pode_editar %}
+<p><a href="/prontuario/atendimentos/{{ at.id }}/editar?clinica_id={{ clinica_id }}">Editar atendimento ou receita</a></p>
+{% else %}
+<p class="muted">Registrado por outra clínica: só ela pode editar.</p>
+{% endif %}
+
+{% if versoes or versoes_receita %}
+<h2>Versões anteriores</h2>
+{% for v in versoes %}
+<details class="versao">
+    <summary>Atendimento · versão {{ v.versao }} · substituída em {{ (v.em|local).strftime("%d/%m/%Y %H:%M") }} por {{ v.por.nome if v.por else "—" }}
+        · alterado: {{ v.alterados|join(", ") }}</summary>
+    <dl>
+        <dt>Data</dt><dd>{{ v.dados.data }}</dd>
+        <dt>Motivo</dt><dd>{{ v.dados.motivo }}</dd>
+        <dt>Anamnese</dt><dd>{{ v.dados.anamnese or "—" }}</dd>
+        <dt>Peso</dt><dd>{{ v.dados.peso_kg or "—" }}</dd>
+        <dt>Temperatura</dt><dd>{{ v.dados.temperatura_c or "—" }}</dd>
+        <dt>Diagnóstico</dt><dd>{{ v.dados.diagnostico or "—" }}</dd>
+        <dt>Conduta</dt><dd>{{ v.dados.conduta or "—" }}</dd>
+    </dl>
+</details>
+{% endfor %}
+{% for v in versoes_receita %}
+<details class="versao">
+    <summary>Receita · versão {{ v.versao }} · substituída em {{ (v.em|local).strftime("%d/%m/%Y %H:%M") }} por {{ v.por.nome if v.por else "—" }}</summary>
+    {{ tabela_itens(v.itens) }}
+</details>
+{% endfor %}
+{% endif %}
+{% endblock %}

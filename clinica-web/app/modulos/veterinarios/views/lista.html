@@ -1,0 +1,75 @@
+{% extends "core/base.html" %}
+{% block titulo %}Veterinários{% endblock %}
+{% block conteudo %}
+<h1>Veterinários</h1>
+<p class="muted">Cada clínica cadastra os seus veterinários. Eles assinam os atendimentos do prontuário.</p>
+
+{% if not clinicas %}
+<div class="aviso erro">Nenhuma clínica ativa. <a href="/clinicas/nova">Cadastre uma clínica</a> primeiro.</div>
+{% endif %}
+
+<form method="get" action="/veterinarios">
+    <label for="clinica_id">Agindo como</label>
+    <select id="clinica_id" name="clinica_id" onchange="this.form.submit()">
+        {% for c in clinicas %}
+        <option value="{{ c.id }}" {% if c.id|string == clinica_id %}selected{% endif %}>{{ c.nome_fantasia }} · {{ c.cidade }}/{{ c.uf }}</option>
+        {% endfor %}
+    </select>
+    <noscript><button type="submit">Trocar</button></noscript>
+</form>
+
+{% if criado %}<div class="aviso ok">Veterinário cadastrado.</div>{% endif %}
+
+{% if veterinarios %}
+<table>
+    <thead><tr><th>Nome</th><th>CRMV</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+    {% for v in veterinarios %}
+        <tr class="{{ 'inativa' if v.situacao == 'inativo' }}">
+            <td>{{ v.nome }}</td>
+            <td>{{ v.crmv }}</td>
+            <td>{{ v.situacao }}</td>
+            <td>
+                <form method="post" action="/veterinarios/{{ v.id }}/situacao" class="inline">
+                    {% if v.situacao == 'ativo' %}
+                    <input type="hidden" name="situacao" value="inativo"><button class="secundario">Desativar</button>
+                    {% else %}
+                    <input type="hidden" name="situacao" value="ativo"><button class="secundario">Reativar</button>
+                    {% endif %}
+                </form>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% elif clinicas %}
+<p class="muted">Nenhum veterinário cadastrado nesta clínica.</p>
+{% endif %}
+
+{% if clinicas %}
+<form method="post" action="/veterinarios">
+    <fieldset>
+        <legend>Novo veterinário</legend>
+        <input type="hidden" name="clinica_id" value="{{ clinica_id }}">
+        {% if erros.clinica_id %}<div class="erro-campo">{{ erros.clinica_id }}</div>{% endif %}
+
+        <label for="nome">Nome</label>
+        <input id="nome" name="nome" value="{{ form.nome or '' }}">
+        {% if erros.nome %}<div class="erro-campo">{{ erros.nome }}</div>{% endif %}
+
+        <label for="crmv_numero">CRMV · número</label>
+        <input id="crmv_numero" name="crmv_numero" value="{{ form.crmv_numero or '' }}" inputmode="numeric">
+        {% if erros.crmv_numero %}<div class="erro-campo">{{ erros.crmv_numero }}</div>{% endif %}
+
+        <label for="crmv_uf">CRMV · UF</label>
+        <select id="crmv_uf" name="crmv_uf">
+            <option value="">—</option>
+            {% for uf in ufs %}<option {% if form.crmv_uf == uf %}selected{% endif %}>{{ uf }}</option>{% endfor %}
+        </select>
+        {% if erros.crmv_uf %}<div class="erro-campo">{{ erros.crmv_uf }}</div>{% endif %}
+
+        <button type="submit">Cadastrar veterinário</button>
+    </fieldset>
+</form>
+{% endif %}
+{% endblock %}

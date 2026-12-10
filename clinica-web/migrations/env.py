@@ -15,6 +15,9 @@ from app.core.db import Base, engine
 
 # Importar os models de cada módulo para o autogenerate enxergá-los.
 import app.modulos.clinicas.models  # noqa: F401
+import app.modulos.prontuario.models  # noqa: F401
+import app.modulos.receituario.models  # noqa: F401
+import app.modulos.veterinarios.models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

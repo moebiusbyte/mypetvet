@@ -22,4 +22,60 @@
     <dt class="col-sm-5">Tutor vigente</dt><dd class="col-sm-7">@Model.TutorVigenteNome</dd>
 </dl>
 
+<h2 class="h4 mt-4">Histórico clínico</h2>
+<p class="text-muted small">Atendimentos e receitas registrados pelas clínicas, de todas as clínicas que atenderam o pet.</p>
+
+@{
+    var historico = ViewData["Historico"] as List<TutorWeb.Integracoes.ClinicaWeb.AtendimentoHistorico> ?? [];
+    var br = System.Globalization.CultureInfo.GetCultureInfo("pt-BR");
+}
+@if (ViewData["AvisoHistorico"] is string aviso)
+{
+    <div class="alert alert-warning" id="aviso-historico">@aviso</div>
+}
+else if (historico.Count == 0)
+{
+    <p class="text-muted" id="historico-vazio">Nenhum atendimento registrado ainda.</p>
+}
+else
+{
+    <div id="historico">
+    @foreach (var a in historico)
+    {
+        <div class="card mb-3">
+            <div class="card-header">
+                <strong>@a.Data.ToString("dd/MM/yyyy")</strong> · @a.ClinicaNome · @a.VeterinarioNome (@a.VeterinarioCrmv)
+                @if (a.Versao > 1)
+                {
+                    <span class="badge text-bg-secondary ms-1" title="A clínica corrigiu este registro; a versão anterior fica guardada na clínica.">editado</span>
+                }
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-3">Motivo</dt><dd class="col-sm-9">@a.Motivo</dd>
+                    @if (a.Anamnese is not null) { <dt class="col-sm-3">Anamnese</dt><dd class="col-sm-9">@a.Anamnese</dd> }
+                    @if (a.PesoKg is not null) { <dt class="col-sm-3">Peso</dt><dd class="col-sm-9">@a.PesoKg.Value.ToString("0.##", br) kg</dd> }
+                    @if (a.TemperaturaC is not null) { <dt class="col-sm-3">Temperatura</dt><dd class="col-sm-9">@a.TemperaturaC.Value.ToString("0.0", br) °C</dd> }
+                    @if (a.Diagnostico is not null) { <dt class="col-sm-3">Diagnóstico</dt><dd class="col-sm-9">@a.Diagnostico</dd> }
+                    @if (a.Conduta is not null) { <dt class="col-sm-3">Conduta</dt><dd class="col-sm-9">@a.Conduta</dd> }
+                </dl>
+                @if (a.Receita is not null)
+                {
+                    <h3 class="h6 mt-3">Receita</h3>
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Medicamento</th><th>Dose</th><th>Via</th><th>Frequência</th><th>Duração</th><th>Observações</th></tr></thead>
+                        <tbody>
+                        @foreach (var i in a.Receita.Itens)
+                        {
+                            <tr><td>@i.Medicamento</td><td>@i.Dose</td><td>@(i.Via ?? "—")</td><td>@i.Frequencia</td><td>@(i.Duracao ?? "—")</td><td>@(i.Observacoes ?? "—")</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    }
+    </div>
+}
+
 <a asp-action="Index" class="btn btn-outline-primary">Meus pets</a>
