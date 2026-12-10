@@ -1,13 +1,39 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using TutorWeb.Areas.Pets.Models;
 using TutorWeb.Areas.Pets.Services;
+using TutorWeb.Core;
 using TutorWeb.Integracoes.CadastroAnimal;
 
 namespace TutorWeb.Areas.Pets.Controllers;
 
 [Area("Pets")]
-public class PetsController(PetsService pets) : Controller
+public class PetsController(PetsService pets, TutorAtual tutorAtual) : Controller
 {
+    private Guid TutorId => tutorAtual.Id!.Value;
+
+    // Sem tutor escolhido em "Agindo como", volta para o início.
+    public override void OnActionExecuting(ActionExecutingContext ctx)
+    {
+        if (tutorAtual.Id is null)
+            ctx.Result = RedirectToAction("Index", "Home", new { area = "" });
+    }
+
+    // GET /pets — meus pets, inclusive os cadastrados por uma clínica.
+    [HttpGet]
+    public async Task<IActionResult> Index()
+    {
+        try
+        {
+            return View(await pets.MeusPetsAsync(TutorId));
+        }
+        catch (CadastroAnimalException e)
+        {
+            ViewData["Erro"] = e.Message;
+            return View("Indisponivel");
+        }
+    }
+
     // GET /pets/novo
     [HttpGet]
     public async Task<IActionResult> Novo()
@@ -26,8 +52,8 @@ public class PetsController(PetsService pets) : Controller
 
         try
         {
-            var criado = await pets.CadastrarAsync(form);
-            return RedirectToAction(nameof(Detalhe), new { id = criado.Id });
+            var criado = await pets.CadastrarAsync(form, TutorId);
+            return RedirectToAction(nameof(Detalhe), new { id = criado.Id, novo = true });
         }
         catch (CadastroAnimalException e)
         {
@@ -38,12 +64,14 @@ public class PetsController(PetsService pets) : Controller
 
     // GET /pets/detalhe/{id}
     [HttpGet]
-    public async Task<IActionResult> Detalhe(Guid id)
+    public async Task<IActionResult> Detalhe(Guid id, bool novo = false)
     {
         try
         {
-            var pet = await pets.ConsultarAsync(id);
-            return pet is null ? NotFound() : View(pet);
+            var pet = await pets.ConsultarAsync(id, TutorId);
+            if (pet is null) return NotFound();
+            ViewData["Novo"] = novo;
+            return View(pet);
         }
         catch (CadastroAnimalException e)
         {

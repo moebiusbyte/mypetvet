@@ -26,13 +26,16 @@
 <div class="aviso erro" id="resultado-erro">{{ resultado.erro }}</div>
 {% elif resultado and resultado.pet %}
 {% set p = resultado.pet %}
-<div class="aviso ok">Cadastro encontrado.</div>
+{% if novo == "tutor-novo" %}<div class="aviso ok" id="aviso-novo">Pet cadastrado, com um tutor novo. Esta clínica já tem acesso.</div>
+{% elif novo == "tutor-existente" %}<div class="aviso ok" id="aviso-novo">Pet cadastrado para um tutor que já existia. Esta clínica já tem acesso.</div>
+{% else %}<div class="aviso ok">Cadastro encontrado.</div>{% endif %}
 <dl id="resultado-pet">
     <dt>Nome</dt><dd>{{ p.nome }}</dd>
     <dt>Espécie</dt><dd>{{ p.especie }}</dd>
     <dt>Raça</dt><dd>{{ p.raca or "—" }}</dd>
     <dt>Nascimento</dt><dd>{{ p.data_nascimento.strftime("%d/%m/%Y") if p.data_nascimento else "—" }}</dd>
     <dt>Microchip</dt><dd>{{ p.microchip or "—" }}</dd>
+    <dt>Tutor</dt><dd>{{ p.tutor_nome or "—" }}</dd>
     <dt>ID</dt><dd><code>{{ p.id }}</code></dd>
 </dl>
 {% endif %}

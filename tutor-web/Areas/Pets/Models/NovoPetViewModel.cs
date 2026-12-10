@@ -22,8 +22,9 @@ public class NovoPetViewModel
     [StringLength(30)]
     public string? Microchip { get; set; }
 
-    [Display(Name = "Clínicas autorizadas a consultar")]
-    public List<string> ClinicasAutorizadas { get; set; } = [];
+    // Combo com uma clínica (ADR-003, decisão 4). Vazio = nenhuma.
+    [Display(Name = "Clínica autorizada a consultar")]
+    public string? ClinicaAutorizada { get; set; }
 
     // Preenchidos pelo service a partir da Clínica Web (não vêm do formulário).
     [BindNever]

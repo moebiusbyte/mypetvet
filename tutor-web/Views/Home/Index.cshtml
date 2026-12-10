@@ -1,9 +1,27 @@
+@using TutorWeb.Integracoes.CadastroAnimal
 @{
     ViewData["Title"] = "Início";
+    var tutores = (List<TutorResumo>)ViewData["Tutores"]!;
+    var atual = ViewData["TutorAtual"] as Guid?;
 }
 
-<div class="text-center">
+<div class="col-md-6 mx-auto text-center">
     <h1 class="display-5">MyPetVet Tutor</h1>
-    <p class="text-muted">Primeira entrega · dados fictícios · tutor de teste: <code>tutor-demo</code></p>
-    <a class="btn btn-primary" asp-area="Pets" asp-controller="Pets" asp-action="Novo">Cadastrar pet</a>
+    <p class="text-muted">Dados fictícios. Sem login nesta etapa: escolha como qual tutor você quer entrar.</p>
+
+    @if (ViewData["Erro"] is string erro)
+    {
+        <div class="alert alert-warning">@erro</div>
+    }
+
+    <form asp-action="AgirComo" method="post" class="text-start">
+        <label for="tutorId" class="form-label">Agindo como</label>
+        <select id="tutorId" name="tutorId" class="form-select mb-3">
+            @foreach (var t in tutores)
+            {
+                <option value="@t.Id" selected="@(t.Id == atual)">@t.Nome</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-primary" disabled="@(tutores.Count == 0)">Entrar</button>
+    </form>
 </div>

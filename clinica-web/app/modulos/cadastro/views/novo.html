@@ -1,0 +1,72 @@
+{% extends "core/base.html" %}
+{% block titulo %}Cadastrar pet{% endblock %}
+
+{% macro campo(nome, rotulo, obrigatorio=false, tipo="text", dica="") %}
+<label for="{{ nome }}">{{ rotulo }}{% if obrigatorio %} *{% endif %}</label>
+<input id="{{ nome }}" name="{{ nome }}" type="{{ tipo }}" value="{{ form.get(nome, '') }}" placeholder="{{ dica }}">
+{% if erros.get(nome) %}<div class="erro-campo">{{ erros[nome] }}</div>{% endif %}
+{% endmacro %}
+
+{% macro agindo_como() %}
+<label for="clinica_id">Agindo como</label>
+<select id="clinica_id" name="clinica_id">
+    {% for c in clinicas %}
+    <option value="{{ c.id }}" {% if c.id|string == clinica_id %}selected{% endif %}>{{ c.nome_fantasia }} · {{ c.cidade }}/{{ c.uf }}</option>
+    {% endfor %}
+</select>
+{% endmacro %}
+
+{% block conteudo %}
+<h1>Cadastrar pet</h1>
+<p class="muted">Para tutores que não usam o MyPetVet Tutor. A clínica que cadastra recebe acesso ao pet automaticamente.</p>
+
+{% if not clinicas %}
+<div class="aviso erro">Nenhuma clínica ativa. <a href="/clinicas/nova">Cadastre uma clínica</a> primeiro.</div>
+{% endif %}
+{% if erro %}<div class="aviso erro" id="erro-geral">{{ erro }}</div>{% endif %}
+
+{% if etapa == "microchip" %}
+{# Passo 1: conferir o microchip antes de cadastrar (ADR-003, decisão 3) #}
+<form method="post" action="/pets/novo/microchip">
+    {{ agindo_como() }}
+    {{ campo("microchip", "Microchip", dica="deixe em branco se o pet não tiver") }}
+    <button type="submit">Continuar</button>
+</form>
+
+{% if pet_existente %}
+<div class="aviso erro" id="pet-existente">
+    Este pet já está cadastrado no MyPetVet (ID <code>{{ pet_existente }}</code>).
+    Não cadastre de novo: peça ao tutor para autorizar esta clínica no app.
+</div>
+{% endif %}
+
+{% else %}
+{# Passo 2: tutor e pet #}
+<form method="post" action="/pets/novo">
+    {{ agindo_como() }}
+
+    <fieldset>
+        <legend>Tutor</legend>
+        {{ campo("tutor_cpf", "CPF", true, dica="000.000.000-00") }}
+        <p class="muted">Se o CPF já estiver cadastrado, o tutor existente é usado e os campos abaixo são ignorados.</p>
+        {{ campo("tutor_nome", "Nome") }}
+        {{ campo("tutor_telefone", "Telefone", dica="(19) 99999-9999") }}
+        {{ campo("tutor_email", "E-mail", tipo="email") }}
+    </fieldset>
+
+    <fieldset>
+        <legend>Pet</legend>
+        {{ campo("nome", "Nome", true) }}
+        {{ campo("especie", "Espécie", true, dica="cão, gato...") }}
+        {{ campo("raca", "Raça") }}
+        {{ campo("data_nascimento", "Data de nascimento", tipo="date") }}
+        <label for="microchip">Microchip</label>
+        <input id="microchip" name="microchip" value="{{ form.get('microchip', '') }}" readonly>
+        {% if erros.get("microchip") %}<div class="erro-campo">{{ erros["microchip"] }}</div>{% endif %}
+    </fieldset>
+
+    <button type="submit">Cadastrar</button>
+    <a href="/pets/novo" class="muted">voltar</a>
+</form>
+{% endif %}
+{% endblock %}

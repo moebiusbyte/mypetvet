@@ -1,6 +1,7 @@
 using CadastroAnimal.Modulos.Acesso.Models;
 using CadastroAnimal.Modulos.Pets.Models;
 using CadastroAnimal.Modulos.Tutela.Models;
+using CadastroAnimal.Modulos.Tutores.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace CadastroAnimal.Data;
@@ -11,6 +12,7 @@ public class CadastroAnimalDbContext(DbContextOptions<CadastroAnimalDbContext> o
     public const string Schema = "cadastro_animal";
 
     public DbSet<Pet> Pets => Set<Pet>();
+    public DbSet<Tutor> Tutores => Set<Tutor>();
     public DbSet<VinculoTutela> VinculosTutela => Set<VinculoTutela>();
     public DbSet<AutorizacaoAcesso> AutorizacoesAcesso => Set<AutorizacaoAcesso>();
 
@@ -35,16 +37,34 @@ public class CadastroAnimalDbContext(DbContextOptions<CadastroAnimalDbContext> o
             e.HasIndex(p => p.Microchip).IsUnique().HasFilter("microchip IS NOT NULL");
         });
 
+        b.Entity<Tutor>(e =>
+        {
+            e.ToTable("tutores");
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Id).HasColumnName("id");
+            e.Property(t => t.Nome).HasColumnName("nome").HasMaxLength(150).IsRequired();
+            e.Property(t => t.Cpf).HasColumnName("cpf").HasMaxLength(11).IsRequired();
+            e.Property(t => t.Telefone).HasColumnName("telefone").HasMaxLength(11);
+            e.Property(t => t.Email).HasColumnName("email").HasMaxLength(200);
+            e.Property(t => t.CriadoEm).HasColumnName("criado_em");
+            e.Property(t => t.OrigemTipo).HasColumnName("origem_tipo").HasMaxLength(20).IsRequired();
+            e.Property(t => t.OrigemId).HasColumnName("origem_id").HasMaxLength(100).IsRequired();
+            e.HasIndex(t => t.Cpf).IsUnique();
+            e.ToTable(t => t.HasCheckConstraint("ck_tutores_contato", "telefone IS NOT NULL OR email IS NOT NULL"));
+        });
+
         b.Entity<VinculoTutela>(e =>
         {
             e.ToTable("vinculos_tutela");
             e.HasKey(v => v.Id);
             e.Property(v => v.Id).HasColumnName("id");
             e.Property(v => v.PetId).HasColumnName("pet_id");
-            e.Property(v => v.TutorId).HasColumnName("tutor_id").HasMaxLength(100).IsRequired();
+            e.Property(v => v.TutorId).HasColumnName("tutor_id");
             e.Property(v => v.Inicio).HasColumnName("inicio");
             e.Property(v => v.Fim).HasColumnName("fim");
             e.HasOne<Pet>().WithMany().HasForeignKey(v => v.PetId);
+            // Restrict: excluir um tutor nunca apaga o histórico de tutela.
+            e.HasOne<Tutor>().WithMany().HasForeignKey(v => v.TutorId).OnDelete(DeleteBehavior.Restrict);
             // Regra "um tutor vigente por pet" garantida também pelo banco.
             e.HasIndex(v => v.PetId).IsUnique().HasFilter("fim IS NULL");
         });

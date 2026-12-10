@@ -5,18 +5,21 @@
 
 <h1>@Model.Nome</h1>
 
-<div class="alert alert-success">
-    Pet cadastrado. ID MyPetVet:
-    <code id="pet-id">@Model.Id</code>
-    <br />Use esse ID na Clínica Web para consultar o cadastro.
-</div>
+@if (ViewData["Novo"] is true)
+{
+    <div class="alert alert-success">Pet cadastrado.</div>
+}
+<p>
+    ID MyPetVet: <code id="pet-id">@Model.Id</code>
+    <br /><small class="text-muted">A clínica usa esse ID para consultar o cadastro.</small>
+</p>
 
 <dl class="row col-md-6">
     <dt class="col-sm-5">Espécie</dt><dd class="col-sm-7">@Model.Especie</dd>
     <dt class="col-sm-5">Raça</dt><dd class="col-sm-7">@(Model.Raca ?? "—")</dd>
     <dt class="col-sm-5">Nascimento</dt><dd class="col-sm-7">@(Model.DataNascimento?.ToString("dd/MM/yyyy") ?? "—")</dd>
     <dt class="col-sm-5">Microchip</dt><dd class="col-sm-7">@(Model.Microchip ?? "—")</dd>
-    <dt class="col-sm-5">Tutor vigente</dt><dd class="col-sm-7">@Model.TutorVigenteId</dd>
+    <dt class="col-sm-5">Tutor vigente</dt><dd class="col-sm-7">@Model.TutorVigenteNome</dd>
 </dl>
 
-<a asp-action="Novo" class="btn btn-outline-primary">Cadastrar outro pet</a>
+<a asp-action="Index" class="btn btn-outline-primary">Meus pets</a>

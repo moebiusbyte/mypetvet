@@ -140,10 +140,8 @@ namespace CadastroAnimal.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("pet_id");
 
-                    b.Property<string>("TutorId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                    b.Property<Guid>("TutorId")
+                        .HasColumnType("uuid")
                         .HasColumnName("tutor_id");
 
                     b.HasKey("Id");
@@ -152,7 +150,65 @@ namespace CadastroAnimal.Data.Migrations
                         .IsUnique()
                         .HasFilter("fim IS NULL");
 
+                    b.HasIndex("TutorId");
+
                     b.ToTable("vinculos_tutela", "cadastro_animal");
+                });
+
+            modelBuilder.Entity("CadastroAnimal.Modulos.Tutores.Models.Tutor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Cpf")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("cpf");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nome");
+
+                    b.Property<string>("OrigemId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("origem_id");
+
+                    b.Property<string>("OrigemTipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("origem_tipo");
+
+                    b.Property<string>("Telefone")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("telefone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Cpf")
+                        .IsUnique();
+
+                    b.ToTable("tutores", "cadastro_animal", t =>
+                        {
+                            t.HasCheckConstraint("ck_tutores_contato", "telefone IS NOT NULL OR email IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("CadastroAnimal.Modulos.Acesso.Models.AutorizacaoAcesso", b =>
@@ -170,6 +226,12 @@ namespace CadastroAnimal.Data.Migrations
                         .WithMany()
                         .HasForeignKey("PetId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CadastroAnimal.Modulos.Tutores.Models.Tutor", null)
+                        .WithMany()
+                        .HasForeignKey("TutorId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

@@ -10,8 +10,10 @@ public record CriarPetRequest(
     [StringLength(100)] string? Raca,
     DateOnly? DataNascimento,
     [StringLength(30)] string? Microchip,
-    // Clínicas que o tutor autoriza a consultar o cadastro já na criação.
-    List<string>? ClinicasAutorizadas);
+    // Cadastro pelo tutor: clínicas que ele autoriza já na criação.
+    List<string>? ClinicasAutorizadas,
+    // Cadastro pela clínica: tutor vigente do pet (obrigatório nesse caso, ADR-003).
+    Guid? TutorId);
 
 public record PetResponse(
     Guid Id,
@@ -21,4 +23,9 @@ public record PetResponse(
     DateOnly? DataNascimento,
     string? Microchip,
     DateTimeOffset CriadoEm,
-    string? TutorVigenteId);
+    Guid? TutorVigenteId,
+    string? TutorVigenteNome);
+
+// Resposta da busca por microchip: só confirma que o pet existe e qual o ID,
+// para a clínica pedir autorização ao tutor. Os dados do pet continuam protegidos.
+public record PetEncontrado(Guid Id);

@@ -1,6 +1,4 @@
-using Microsoft.Extensions.Options;
 using TutorWeb.Areas.Pets.Models;
-using TutorWeb.Core;
 using TutorWeb.Integracoes.CadastroAnimal;
 using TutorWeb.Integracoes.ClinicaWeb;
 
@@ -8,12 +6,10 @@ namespace TutorWeb.Areas.Pets.Services;
 
 // Regras do módulo Pets no Tutor. Traduz o formulário para o contrato do
 // Cadastro Animal e busca na Clínica Web as clínicas que podem ser autorizadas.
-public class PetsService(CadastroAnimalClient cadastro, ClinicaWebClient clinicas, IOptions<DemoOptions> demo)
+public class PetsService(CadastroAnimalClient cadastro, ClinicaWebClient clinicas)
 {
-    private string TutorId => demo.Value.TutorId;
-
     // Preenche o combo de clínicas. Se a Clínica Web estiver fora, o formulário
-    // continua funcionando, só sem poder autorizar clínicas naquele momento.
+    // continua funcionando, só sem poder autorizar uma clínica naquele momento.
     public async Task PreencherClinicasAsync(NovoPetViewModel form)
     {
         try
@@ -28,9 +24,13 @@ public class PetsService(CadastroAnimalClient cadastro, ClinicaWebClient clinica
         }
     }
 
-    public Task<PetResponse> CadastrarAsync(NovoPetViewModel f) =>
+    // Combo: no máximo uma clínica autorizada na criação (ADR-003, decisão 4).
+    public Task<PetResponse> CadastrarAsync(NovoPetViewModel f, Guid tutorId) =>
         cadastro.CriarPetAsync(new CriarPetRequest(
-            f.Nome, f.Especie, f.Raca, f.DataNascimento, f.Microchip, f.ClinicasAutorizadas), TutorId);
+            f.Nome, f.Especie, f.Raca, f.DataNascimento, f.Microchip,
+            string.IsNullOrWhiteSpace(f.ClinicaAutorizada) ? [] : [f.ClinicaAutorizada]), tutorId);
 
-    public Task<PetResponse?> ConsultarAsync(Guid id) => cadastro.ConsultarPetAsync(id, TutorId);
+    public Task<PetResponse?> ConsultarAsync(Guid id, Guid tutorId) => cadastro.ConsultarPetAsync(id, tutorId);
+
+    public Task<List<PetResponse>> MeusPetsAsync(Guid tutorId) => cadastro.ListarMeusPetsAsync(tutorId);
 }

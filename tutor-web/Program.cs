@@ -6,7 +6,9 @@ using TutorWeb.Integracoes.ClinicaWeb;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
-builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo"));
+// Tutor escolhido em "Agindo como" (identidade de teste, ADR-003).
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<TutorAtual>();
 
 // Cliente do Cadastro Animal com timeout curto: se o serviço cair, a tela mostra erro tratável.
 builder.Services.AddHttpClient<CadastroAnimalClient>(http =>
@@ -35,11 +37,11 @@ app.UseRouting();
 
 app.MapStaticAssets();
 
-// Area Pets: /pets/novo, /pets/detalhe/{id}
+// Area Pets: /pets (meus pets), /pets/novo, /pets/detalhe/{id}
 app.MapAreaControllerRoute(
     name: "pets",
     areaName: "Pets",
-    pattern: "pets/{action=Novo}/{id?}",
+    pattern: "pets/{action=Index}/{id?}",
     defaults: new { controller = "Pets" });
 
 app.MapControllerRoute(

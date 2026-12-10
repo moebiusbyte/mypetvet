@@ -9,7 +9,7 @@ public class TutelaService(CadastroAnimalDbContext db)
 {
     // Só adiciona ao contexto; quem orquestra a operação chama SaveChanges uma vez,
     // para que pet + vínculo + autorização sejam gravados juntos (atomicidade).
-    public void IniciarVinculo(Guid petId, string tutorId, DateTimeOffset agora) =>
+    public void IniciarVinculo(Guid petId, Guid tutorId, DateTimeOffset agora) =>
         db.VinculosTutela.Add(new VinculoTutela
         {
             Id = Guid.CreateVersion7(),
@@ -18,9 +18,16 @@ public class TutelaService(CadastroAnimalDbContext db)
             Inicio = agora,
         });
 
-    public Task<string?> TutorVigenteAsync(Guid petId) =>
+    public Task<Guid?> TutorVigenteAsync(Guid petId) =>
         db.VinculosTutela
             .Where(v => v.PetId == petId && v.Fim == null)
-            .Select(v => v.TutorId)
+            .Select(v => (Guid?)v.TutorId)
             .SingleOrDefaultAsync();
+
+    // Pets dos quais o tutor é o tutor vigente.
+    public Task<List<Guid>> PetsDoTutorAsync(Guid tutorId) =>
+        db.VinculosTutela
+            .Where(v => v.TutorId == tutorId && v.Fim == null)
+            .Select(v => v.PetId)
+            .ToListAsync();
 }
