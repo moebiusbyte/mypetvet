@@ -10,7 +10,9 @@ public record CriarPetRequest(
 
 public record PetResponse(
     Guid Id, string Nome, string Especie, string? Raca, DateOnly? DataNascimento,
-    string? Microchip, DateTimeOffset CriadoEm, string? TutorVigenteId);
+    string? Microchip, DateTimeOffset CriadoEm, Guid? TutorVigenteId, string? TutorVigenteNome);
+
+public record TutorResumo(Guid Id, string Nome);
 
 // Erro que a tela consegue mostrar (validação, conflito, serviço fora do ar).
 public class CadastroAnimalException(string mensagem) : Exception(mensagem);
@@ -18,22 +20,22 @@ public class CadastroAnimalException(string mensagem) : Exception(mensagem);
 // Cliente HTTP do Cadastro Animal. Timeout configurado no Program.cs.
 public class CadastroAnimalClient(HttpClient http)
 {
-    public async Task<PetResponse> CriarPetAsync(CriarPetRequest req, string tutorId)
+    public async Task<PetResponse> CriarPetAsync(CriarPetRequest req, Guid tutorId)
     {
         using var msg = new HttpRequestMessage(HttpMethod.Post, "pets") { Content = JsonContent.Create(req) };
         var resp = await EnviarAsync(msg, tutorId);
         if (resp.StatusCode == HttpStatusCode.Conflict)
             throw new CadastroAnimalException("Já existe um pet com esse microchip.");
         if (resp.StatusCode == HttpStatusCode.UnprocessableEntity)
-            throw new CadastroAnimalException("Uma das clínicas escolhidas não existe ou foi desativada. Recarregue a página.");
+            throw new CadastroAnimalException("A clínica escolhida não existe ou foi desativada. Recarregue a página.");
         if (resp.StatusCode == HttpStatusCode.ServiceUnavailable)
-            throw new CadastroAnimalException("Não foi possível validar as clínicas agora. Tente novamente em instantes.");
+            throw new CadastroAnimalException("Não foi possível validar a clínica agora. Tente novamente em instantes.");
         if (!resp.IsSuccessStatusCode)
             throw new CadastroAnimalException($"O Cadastro Animal recusou o pedido ({(int)resp.StatusCode}).");
         return (await resp.Content.ReadFromJsonAsync<PetResponse>())!;
     }
 
-    public async Task<PetResponse?> ConsultarPetAsync(Guid id, string tutorId)
+    public async Task<PetResponse?> ConsultarPetAsync(Guid id, Guid tutorId)
     {
         using var msg = new HttpRequestMessage(HttpMethod.Get, $"pets/{id}");
         var resp = await EnviarAsync(msg, tutorId);
@@ -43,11 +45,34 @@ public class CadastroAnimalClient(HttpClient http)
         return await resp.Content.ReadFromJsonAsync<PetResponse>();
     }
 
-    private async Task<HttpResponseMessage> EnviarAsync(HttpRequestMessage msg, string tutorId)
+    // Pets dos quais o tutor é o tutor vigente, inclusive os cadastrados por uma clínica.
+    public async Task<List<PetResponse>> ListarMeusPetsAsync(Guid tutorId)
+    {
+        using var msg = new HttpRequestMessage(HttpMethod.Get, "pets/meus");
+        var resp = await EnviarAsync(msg, tutorId);
+        if (!resp.IsSuccessStatusCode)
+            throw new CadastroAnimalException($"O Cadastro Animal respondeu {(int)resp.StatusCode}.");
+        return await resp.Content.ReadFromJsonAsync<List<PetResponse>>() ?? [];
+    }
+
+    // SOMENTE DESENVOLVIMENTO: tutores para o seletor "Agindo como".
+    public async Task<List<TutorResumo>> ListarTutoresDemoAsync()
+    {
+        try
+        {
+            return await http.GetFromJsonAsync<List<TutorResumo>>("demo/tutores") ?? [];
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            throw new CadastroAnimalException("O Cadastro Animal está indisponível. Tente novamente em instantes.");
+        }
+    }
+
+    private async Task<HttpResponseMessage> EnviarAsync(HttpRequestMessage msg, Guid tutorId)
     {
         // Identidade de teste (ver cadastro-animal/Core/AtorDeTeste.cs).
         msg.Headers.Add("X-Ator-Tipo", "tutor");
-        msg.Headers.Add("X-Ator-Id", tutorId);
+        msg.Headers.Add("X-Ator-Id", tutorId.ToString());
         try
         {
             return await http.SendAsync(msg);

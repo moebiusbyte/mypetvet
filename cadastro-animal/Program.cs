@@ -3,6 +3,7 @@ using CadastroAnimal.Integracoes.ClinicaWeb;
 using CadastroAnimal.Modulos.Acesso.Services;
 using CadastroAnimal.Modulos.Pets.Services;
 using CadastroAnimal.Modulos.Tutela.Services;
+using CadastroAnimal.Modulos.Tutores.Services;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -30,6 +31,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<PetService>();
 builder.Services.AddScoped<TutelaService>();
 builder.Services.AddScoped<AcessoService>();
+builder.Services.AddScoped<TutorService>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -43,6 +45,10 @@ if (app.Environment.IsDevelopment())
     // Em desenvolvimento, aplica as migrações pendentes ao subir.
     using var scope = app.Services.CreateScope();
     scope.ServiceProvider.GetRequiredService<CadastroAnimalDbContext>().Database.Migrate();
+
+    // SOMENTE DESENVOLVIMENTO: lista tutores para o seletor "Agindo como" do Tutor Web
+    // (identidade de teste). Não existe em produção, onde o tutor virá do login.
+    app.MapGet("/demo/tutores", (TutorService tutores) => tutores.ListarAsync());
 }
 
 app.MapControllers();

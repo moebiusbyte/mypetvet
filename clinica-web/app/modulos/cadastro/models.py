@@ -1,8 +1,7 @@
 """Models do módulo cadastro.
 
-Nesta entrega a Clínica não grava pets: o cadastro canônico pertence ao serviço
-Cadastro Animal. Aqui fica só a forma como a clínica enxerga um pet.
-As tabelas próprias da clínica (schema "clinica") entram com prontuário e agenda.
+A Clínica não grava pets nem tutores: o cadastro canônico pertence ao serviço
+Cadastro Animal (ADR-003). Aqui fica só a forma como a clínica enxerga um pet.
 """
 
 from dataclasses import dataclass
@@ -18,6 +17,7 @@ class Pet:
     raca: str | None
     data_nascimento: date | None
     microchip: str | None
+    tutor_nome: str | None
 
     @classmethod
     def do_contrato(cls, d: dict) -> "Pet":
@@ -29,4 +29,5 @@ class Pet:
             raca=d.get("raca"),
             data_nascimento=date.fromisoformat(nasc) if nasc else None,
             microchip=d.get("microchip"),
+            tutor_nome=d.get("tutorVigenteNome"),
         )

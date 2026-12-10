@@ -6,7 +6,7 @@ public class VinculoTutela
 {
     public Guid Id { get; set; }
     public Guid PetId { get; set; }
-    public string TutorId { get; set; } = "";
+    public Guid TutorId { get; set; }
     public DateTimeOffset Inicio { get; set; }
     public DateTimeOffset? Fim { get; set; }
 }
