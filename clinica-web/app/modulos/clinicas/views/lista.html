@@ -1,0 +1,37 @@
+{% extends "core/base.html" %}
+{% block titulo %}Clínicas{% endblock %}
+{% block conteudo %}
+<h1>Clínicas</h1>
+<p><a href="/clinicas/nova">+ Cadastrar clínica</a></p>
+
+{% if criada %}<div class="aviso ok">Clínica cadastrada.</div>{% endif %}
+
+{% if clinicas %}
+<table>
+    <thead>
+        <tr><th>Nome</th><th>Cidade/UF</th><th>CNPJ</th><th>Situação</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for c in clinicas %}
+        <tr class="{{ 'inativa' if c.situacao == 'inativa' }}">
+            <td>{{ c.nome_fantasia }}</td>
+            <td>{{ c.cidade }}/{{ c.uf }}</td>
+            <td><code>{{ c.cnpj }}</code></td>
+            <td>{{ c.situacao }}</td>
+            <td>
+                <form method="post" action="/clinicas/{{ c.id }}/situacao" class="inline">
+                    {% if c.situacao == 'ativa' %}
+                    <input type="hidden" name="situacao" value="inativa"><button class="secundario">Desativar</button>
+                    {% else %}
+                    <input type="hidden" name="situacao" value="ativa"><button class="secundario">Reativar</button>
+                    {% endif %}
+                </form>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="muted">Nenhuma clínica cadastrada ainda.</p>
+{% endif %}
+{% endblock %}

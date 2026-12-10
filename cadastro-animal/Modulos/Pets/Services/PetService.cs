@@ -29,6 +29,11 @@ public class PetService(CadastroAnimalDbContext db, TutelaService tutela, Acesso
         if (microchip is not null && await db.Pets.AnyAsync(p => p.Microchip == microchip))
             throw new MicrochipDuplicadoException(microchip);
 
+        var clinicasAutorizadas = (req.ClinicasAutorizadas ?? [])
+            .Select(c => c.Trim()).Where(c => c != "").Distinct().ToList();
+        // Valida antes de gravar qualquer coisa: se uma clínica falhar, nada é criado.
+        await acesso.ValidarClinicasAsync(clinicasAutorizadas);
+
         var agora = relogio.GetUtcNow();
         var pet = new Pet
         {
@@ -44,7 +49,7 @@ public class PetService(CadastroAnimalDbContext db, TutelaService tutela, Acesso
         };
         db.Pets.Add(pet);
         tutela.IniciarVinculo(pet.Id, tutor.Id, agora);
-        foreach (var clinicaId in (req.ClinicasAutorizadas ?? []).Select(c => c.Trim()).Where(c => c != "").Distinct())
+        foreach (var clinicaId in clinicasAutorizadas)
             acesso.Conceder(pet.Id, clinicaId, tutor.Id, agora);
 
         await db.SaveChangesAsync();

@@ -1,12 +1,28 @@
 using CadastroAnimal.Data;
+using CadastroAnimal.Integracoes.ClinicaWeb;
 using CadastroAnimal.Modulos.Acesso.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace CadastroAnimal.Modulos.Acesso.Services;
 
+public class ClinicaInvalidaException(string clinicaId)
+    : Exception($"Clínica {clinicaId} não existe ou não está ativa.");
+
 // Service público do módulo Acesso: concessões dadas pelo tutor às clínicas.
-public class AcessoService(CadastroAnimalDbContext db)
+public class AcessoService(CadastroAnimalDbContext db, ClinicaWebClient clinicas)
 {
+    // Confere na Clínica Web (dona do cadastro de clínicas, ADR-002) que cada
+    // clínica existe e está ativa. Chamar antes de Conceder.
+    public async Task ValidarClinicasAsync(IEnumerable<string> clinicaIds)
+    {
+        foreach (var id in clinicaIds)
+        {
+            var clinica = await clinicas.ObterAsync(id);
+            if (clinica is null || clinica.Situacao != "ativa")
+                throw new ClinicaInvalidaException(id);
+        }
+    }
+
     // Só adiciona ao contexto; o SaveChanges fica com quem orquestra a operação.
     public void Conceder(Guid petId, string clinicaId, string tutorId, DateTimeOffset agora) =>
         db.AutorizacoesAcesso.Add(new AutorizacaoAcesso

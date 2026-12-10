@@ -4,11 +4,15 @@
 <h1>Consultar pet</h1>
 <p class="muted">Dados fictícios. Escolha como qual clínica você está agindo e cole o ID do pet.</p>
 
+{% if not clinicas %}
+<div class="aviso erro">Nenhuma clínica ativa. <a href="/clinicas/nova">Cadastre uma clínica</a> primeiro.</div>
+{% endif %}
+
 <form method="get" action="/pets/consulta">
     <label for="clinica_id">Agindo como</label>
     <select id="clinica_id" name="clinica_id">
         {% for c in clinicas %}
-        <option value="{{ c.id }}" {% if c.id == clinica_id %}selected{% endif %}>{{ c.nome }}</option>
+        <option value="{{ c.id }}" {% if c.id|string == clinica_id %}selected{% endif %}>{{ c.nome_fantasia }} · {{ c.cidade }}/{{ c.uf }}</option>
         {% endfor %}
     </select>
 

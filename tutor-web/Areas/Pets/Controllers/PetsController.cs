@@ -10,14 +10,18 @@ public class PetsController(PetsService pets) : Controller
 {
     // GET /pets/novo
     [HttpGet]
-    public IActionResult Novo() =>
-        View(new NovoPetViewModel { ClinicasDisponiveis = [.. pets.ClinicasDisponiveis] });
+    public async Task<IActionResult> Novo()
+    {
+        var form = new NovoPetViewModel();
+        await pets.PreencherClinicasAsync(form);
+        return View(form);
+    }
 
     // POST /pets/novo
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Novo(NovoPetViewModel form)
     {
-        form.ClinicasDisponiveis = [.. pets.ClinicasDisponiveis];
+        await pets.PreencherClinicasAsync(form);
         if (!ModelState.IsValid) return View(form);
 
         try

@@ -1,4 +1,5 @@
 using CadastroAnimal.Data;
+using CadastroAnimal.Integracoes.ClinicaWeb;
 using CadastroAnimal.Modulos.Acesso.Services;
 using CadastroAnimal.Modulos.Pets.Services;
 using CadastroAnimal.Modulos.Tutela.Services;
@@ -16,6 +17,13 @@ var conexao = new NpgsqlConnectionStringBuilder(builder.Configuration.GetConnect
 
 builder.Services.AddDbContext<CadastroAnimalDbContext>(o => o.UseNpgsql(conexao,
     npg => npg.MigrationsHistoryTable("__ef_migrations", CadastroAnimalDbContext.Schema)));
+
+// Cliente da Clínica Web para validar clínicas nas autorizações (ADR-002).
+builder.Services.AddHttpClient<ClinicaWebClient>(http =>
+{
+    http.BaseAddress = new Uri(builder.Configuration["ClinicaWeb:BaseUrl"]!);
+    http.Timeout = TimeSpan.FromSeconds(5);
+});
 
 builder.Services.AddSingleton(TimeProvider.System);
 // Services de cada módulo (ADR-001: regras de negócio fora dos controllers).

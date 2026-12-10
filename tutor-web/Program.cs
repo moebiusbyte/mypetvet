@@ -1,6 +1,7 @@
 using TutorWeb.Areas.Pets.Services;
 using TutorWeb.Core;
 using TutorWeb.Integracoes.CadastroAnimal;
+using TutorWeb.Integracoes.ClinicaWeb;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,6 +12,13 @@ builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection("Demo")
 builder.Services.AddHttpClient<CadastroAnimalClient>(http =>
 {
     http.BaseAddress = new Uri(builder.Configuration["CadastroAnimal:BaseUrl"]!);
+    http.Timeout = TimeSpan.FromSeconds(5);
+});
+
+// Cliente da Clínica Web, dona do cadastro de clínicas (ADR-002).
+builder.Services.AddHttpClient<ClinicaWebClient>(http =>
+{
+    http.BaseAddress = new Uri(builder.Configuration["ClinicaWeb:BaseUrl"]!);
     http.Timeout = TimeSpan.FromSeconds(5);
 });
 

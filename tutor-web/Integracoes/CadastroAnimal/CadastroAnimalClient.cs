@@ -24,6 +24,10 @@ public class CadastroAnimalClient(HttpClient http)
         var resp = await EnviarAsync(msg, tutorId);
         if (resp.StatusCode == HttpStatusCode.Conflict)
             throw new CadastroAnimalException("Já existe um pet com esse microchip.");
+        if (resp.StatusCode == HttpStatusCode.UnprocessableEntity)
+            throw new CadastroAnimalException("Uma das clínicas escolhidas não existe ou foi desativada. Recarregue a página.");
+        if (resp.StatusCode == HttpStatusCode.ServiceUnavailable)
+            throw new CadastroAnimalException("Não foi possível validar as clínicas agora. Tente novamente em instantes.");
         if (!resp.IsSuccessStatusCode)
             throw new CadastroAnimalException($"O Cadastro Animal recusou o pedido ({(int)resp.StatusCode}).");
         return (await resp.Content.ReadFromJsonAsync<PetResponse>())!;

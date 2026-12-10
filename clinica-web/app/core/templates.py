@@ -15,6 +15,7 @@ APP_DIR = Path(__file__).resolve().parent.parent
 _loader = PrefixLoader({
     "core": FileSystemLoader(APP_DIR / "core" / "views"),
     "cadastro": FileSystemLoader(APP_DIR / "modulos" / "cadastro" / "views"),
+    "clinicas": FileSystemLoader(APP_DIR / "modulos" / "clinicas" / "views"),
 })
 
 templates = Jinja2Templates(env=Environment(loader=_loader, autoescape=select_autoescape()))
