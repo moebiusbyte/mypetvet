@@ -1,0 +1,92 @@
+@model DocumentosPetViewModel
+@{
+    ViewData["Title"] = $"Documentos · {Model.PetNome}";
+}
+
+<h1>Exames e documentos de @Model.PetNome</h1>
+<p class="text-muted">Os seus documentos e os enviados pelas clínicas. As clínicas autorizadas só veem os seus documentos que você marcar como compartilhados.</p>
+
+@if (ViewData["Salvo"] is true)
+{
+    <div class="alert alert-success">Documento enviado.</div>
+}
+
+<p>
+    <a class="btn btn-primary btn-sm" asp-action="Novo" asp-route-petId="@Model.PetId">+ Enviar documento</a>
+    <a class="btn btn-outline-secondary btn-sm" asp-area="Pets" asp-controller="Pets" asp-action="Detalhe" asp-route-id="@Model.PetId">Voltar ao pet</a>
+</p>
+
+<h2 class="h5 mt-4">Enviados por você</h2>
+@if (Model.DoTutor.Count == 0)
+{
+    <p class="text-muted">Nenhum documento enviado.</p>
+}
+else
+{
+    <table class="table table-sm" id="documentos-tutor">
+        <thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Arquivo</th><th>Enviado por</th><th>Clínicas veem?</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var d in Model.DoTutor)
+        {
+            <tr>
+                <td>@d.Data.ToString("dd/MM/yyyy")</td>
+                <td>@d.TipoRotulo</td>
+                <td>@d.Descricao</td>
+                <td><a asp-action="Arquivo" asp-route-petId="@Model.PetId" asp-route-id="@d.Id">@d.NomeArquivo</a> <span class="text-muted small">(@d.TamanhoRotulo)</span></td>
+                <td>@d.Origem</td>
+                <td>
+                    @if (d.PodeAlterar)
+                    {
+                        <form asp-action="Compartilhar" asp-route-petId="@Model.PetId" asp-route-id="@d.Id" method="post" class="d-inline">
+                            <input type="hidden" name="compartilhado" value="@(!d.Compartilhado ? "true" : "false")" />
+                            <span class="badge @(d.Compartilhado ? "text-bg-success" : "text-bg-light border")">@(d.Compartilhado ? "Sim" : "Não")</span>
+                            <button class="btn btn-link btn-sm p-0 ms-1">@(d.Compartilhado ? "Parar de compartilhar" : "Compartilhar")</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="badge @(d.Compartilhado ? "text-bg-success" : "text-bg-light border")">@(d.Compartilhado ? "Sim" : "Não")</span>
+                    }
+                </td>
+                <td>
+                    @if (d.PodeAlterar)
+                    {
+                        <form asp-action="Remover" asp-route-petId="@Model.PetId" asp-route-id="@d.Id" method="post"
+                              onsubmit="return confirm('Remover este documento?');">
+                            <button class="btn btn-link btn-sm p-0">Remover</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+<h2 class="h5 mt-4">Enviados pelas clínicas</h2>
+@if (Model.AvisoClinica is not null)
+{
+    <div class="alert alert-warning" id="aviso-clinica">@Model.AvisoClinica</div>
+}
+else if (Model.DasClinicas.Count == 0)
+{
+    <p class="text-muted">Nenhum documento enviado por clínicas.</p>
+}
+else
+{
+    <table class="table table-sm" id="documentos-clinicas">
+        <thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Arquivo</th><th>Clínica</th></tr></thead>
+        <tbody>
+        @foreach (var d in Model.DasClinicas)
+        {
+            <tr>
+                <td>@d.Data.ToString("dd/MM/yyyy")</td>
+                <td>@d.TipoRotulo</td>
+                <td>@d.Descricao</td>
+                <td><a asp-action="ArquivoClinica" asp-route-petId="@Model.PetId" asp-route-id="@d.Id">@d.NomeArquivo</a> <span class="text-muted small">(@d.TamanhoRotulo)</span></td>
+                <td><span class="badge text-bg-info">Clínica</span> @d.Origem</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}

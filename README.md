@@ -7,8 +7,8 @@ A veterinary management platform designed to streamline clinical operations, cen
 | Pasta | O que é | Tecnologia | Porta local |
 | --- | --- | --- | --- |
 | `cadastro-animal/` | Serviço dono do cadastro canônico do pet, dos tutores, da tutela e das autorizações de acesso | C# · ASP.NET Core API · EF Core | 5100 |
-| `tutor-web/` | MyPetVet Tutor: pets e saúde (vacinas, vermífugos e medicamentos) | C# · ASP.NET Core MVC com Areas · EF Core | 5200 |
-| `clinica-web/` | MyPetVet Clínica: cadastro de clínicas e veterinários, catálogo de vacinas e medicamentos, prontuário, receituário e vacinas aplicadas | Python · FastAPI + Jinja2 · SQLAlchemy + Alembic | 5300 |
+| `tutor-web/` | MyPetVet Tutor: pets, saúde (vacinas, vermífugos e medicamentos) e exames e documentos | C# · ASP.NET Core MVC com Areas · EF Core | 5200 |
+| `clinica-web/` | MyPetVet Clínica: cadastro de clínicas e veterinários, catálogo de vacinas e medicamentos, prontuário, receituário, vacinas aplicadas e documentos enviados pela clínica | Python · FastAPI + Jinja2 · SQLAlchemy + Alembic | 5300 |
 
 Decisões de arquitetura (registradas no Notion do projeto):
 
@@ -17,16 +17,17 @@ Decisões de arquitetura (registradas no Notion do projeto):
 - **ADR-003:** a clínica pode cadastrar o pet (e o tutor) para quem não usa o app. Os tutores ficam no Cadastro Animal, a clínica que cadastra recebe acesso automático ao pet e confere o microchip antes de cadastrar. No Tutor, a clínica autorizada na criação é escolhida num combo.
 - **ADR-004:** prontuário e receituário são módulos da Clínica Web; o Tutor lê o histórico pela API dela. Cada clínica cadastra seus veterinários, e o atendimento é assinado por um deles. A receita sempre nasce dentro de um atendimento. Um registro salvo pode ser editado, e a versão anterior fica guardada.
 - **ADR-005:** vacinas e medicamentos ficam nos dois produtos, cada um com os seus. A clínica registra as vacinas que aplicou, dentro do atendimento. O tutor registra o que fez fora (Area Saude do Tutor, primeiras tabelas do schema `tutor`). Os dois lados veem tudo. Um catálogo único da plataforma, na Clínica Web e mantido pelas clínicas, é obrigatório em todos os formulários, inclusive na receita. Na receita, o tutor pode clicar em "Adicionar aos meus medicamentos". Não há lembretes no MVP.
+- **ADR-006:** exames e documentos ficam nos dois produtos, cada um com os seus: o tutor envia na Area Documentos do Tutor, e a clínica envia na página do pet no prontuário. Cada documento é um arquivo com tipo (exame, laudo, atestado ou outro), data e descrição, sem valores estruturados. Os arquivos ficam no próprio PostgreSQL, no schema de quem enviou. A clínica autorizada só vê os documentos que o tutor marcar como compartilhados.
 
 ### Como as aplicações conversam
 
 ```mermaid
 flowchart LR
   TW["Tutor Web :5200"] -->|"cria, lista e consulta pets"| CA["Cadastro Animal :5100"]
-  TW -->|"lista clínicas, lê histórico clínico e catálogo"| CW["Clínica Web :5300"]
+  TW -->|"lista clínicas, lê histórico clínico, catálogo e documentos das clínicas"| CW["Clínica Web :5300"]
   CW -->|"busca microchip, cadastra tutor e pet, confere acesso ao pet"| CA
   CA -->|"valida clínica"| CW
-  CW -->|"lê registros de saúde do tutor"| TW
+  CW -->|"lê registros de saúde e documentos compartilhados do tutor"| TW
   CA --> PG[("PostgreSQL · cadastro_animal")]
   CW --> PG2[("PostgreSQL · clinica")]
   TW --> PG3[("PostgreSQL · tutor")]
@@ -40,6 +41,8 @@ flowchart LR
 | Tutor → Clínica Web | `GET /api/catalogo?tipo=...&situacao=ativo`, `GET /api/catalogo/{id}` | Combo de vacinas, vermífugos e medicamentos e conferência do item antes de gravar |
 | Tutor → Cadastro Animal | `GET /pets/{id}` com a identidade da clínica | Conferir se a clínica que pede os registros de saúde tem acesso ao pet |
 | Clínica Web → Tutor | `GET /api/pets/{id}/registros-saude` | Mostrar no prontuário, só para leitura, o que o tutor registrou |
+| Clínica Web → Tutor | `GET /api/pets/{id}/documentos`, `GET /api/pets/{id}/documentos/{doc}/arquivo` | Listar e baixar, no prontuário, os documentos que o tutor compartilhou (só os compartilhados) |
+| Tutor → Clínica Web | `GET /api/pets/{id}/documentos`, `GET /api/pets/{id}/documentos/{doc}/arquivo` | Listar e baixar, na página Documentos, os documentos enviados pelas clínicas |
 | Clínica Web → Cadastro Animal | `GET /pets?microchip=...` | Conferir se o pet já existe antes de cadastrar (devolve só o ID) |
 | Clínica Web → Cadastro Animal | `GET /tutores?cpf=...`, `POST /tutores` | Achar o tutor pelo CPF ou cadastrá-lo |
 | Clínica Web → Cadastro Animal | `POST /pets` | Cadastrar o pet pela clínica, com acesso automático para ela |
@@ -47,7 +50,7 @@ flowchart LR
 | Clínica Web → Cadastro Animal | `GET /pets/{id}` | Consultar um pet (só com autorização). Também confere o acesso antes de abrir o prontuário e, com a identidade do tutor, antes de entregar o histórico ao Tutor |
 | Cadastro Animal → Clínica Web | `GET /api/clinicas/{id}` | Conferir que a clínica existe e está ativa |
 
-Todas as chamadas têm timeout de 5 segundos. Se a Clínica Web estiver fora do ar, o Tutor ainda cadastra pets, mas não consegue autorizar clínicas naquele momento; e as clínicas não conseguem cadastrar pets nem tutores, porque o Cadastro Animal não tem como confirmar a clínica. A página do pet no Tutor continua abrindo, com um aviso no lugar do histórico clínico. Se o Cadastro Animal estiver fora, a clínica não abre prontuários, porque não tem como confirmar o acesso ao pet. Com a Clínica Web fora, a página Saúde do Tutor mostra só os registros do tutor, com um aviso, e não é possível registrar nada novo, porque o catálogo fica na Clínica Web. Com o Tutor fora, o prontuário abre normalmente, com um aviso no lugar dos registros do tutor.
+Todas as chamadas têm timeout de 5 segundos. Se a Clínica Web estiver fora do ar, o Tutor ainda cadastra pets, mas não consegue autorizar clínicas naquele momento; e as clínicas não conseguem cadastrar pets nem tutores, porque o Cadastro Animal não tem como confirmar a clínica. A página do pet no Tutor continua abrindo, com um aviso no lugar do histórico clínico. Se o Cadastro Animal estiver fora, a clínica não abre prontuários, porque não tem como confirmar o acesso ao pet. Com a Clínica Web fora, a página Saúde do Tutor mostra só os registros do tutor, com um aviso, e não é possível registrar nada novo, porque o catálogo fica na Clínica Web. Com o Tutor fora, o prontuário abre normalmente, com um aviso no lugar dos registros do tutor e dos documentos compartilhados por ele. Com a Clínica Web fora, a página Documentos do Tutor mostra os documentos do tutor, com um aviso no lugar dos documentos das clínicas. Os arquivos são sempre baixados pelo backend de quem os guarda, que confere o acesso ao pet antes de entregá-los.
 
 ## Rodar localmente
 
@@ -122,10 +125,17 @@ dotnet run --launch-profile http
 18. Volte ao prontuário na Clínica Web: a seção **Registrado pelo tutor** mostra o que o tutor registrou.
 19. No Tutor, **Remover** um registro seu tira ele da lista. O registro continua guardado no banco como removido.
 
+### Exames e documentos
+
+20. No prontuário da Clínica Web, em **Exames e documentos**, clique em **Enviar documento** e envie um laudo em PDF. Um arquivo que não seja PDF, JPEG ou PNG é recusado, mesmo com a extensão `.pdf`.
+21. No Tutor, abra o pet e clique em **Exames e documentos**: o laudo aparece em **Enviados pelas clínicas** e pode ser baixado. Envie dois documentos, um sem e outro com **Compartilhar com as clínicas autorizadas** marcado.
+22. Volte ao prontuário: em **Compartilhados pelo tutor** aparece só o documento marcado. No Tutor, clique em **Compartilhar** no outro: ele passa a aparecer para a clínica. **Parar de compartilhar** tira ele de novo.
+23. **Remover**, no Tutor ou na clínica autora, tira o documento das listas. O documento e o arquivo continuam guardados como removidos.
+
 ### Outros
 
-20. Em **Clínicas**, desative a Clínica Norte: ela some do combo do Tutor e do "Agindo como", mas continua cadastrada e pode ser reativada.
-21. `docker compose down` e `docker compose up -d` recriam o container do PostgreSQL mantendo o volume: os dados continuam lá.
+24. Em **Clínicas**, desative a Clínica Norte: ela some do combo do Tutor e do "Agindo como", mas continua cadastrada e pode ser reativada.
+25. `docker compose down` e `docker compose up -d` recriam o container do PostgreSQL mantendo o volume: os dados continuam lá.
 
 > **Identidade de teste.** No Tutor você escolhe "como qual tutor" agir (guardado num cookie), e na Clínica "como qual clínica". O cadastro de clínicas não exige login. O Cadastro Animal confia nos cabeçalhos `X-Ator-Tipo` e `X-Ator-Id`, que qualquer um pode forjar, e a lista `/demo/tutores` só existe em Development. Não use com dados reais antes de existir autenticação.
 
@@ -163,6 +173,15 @@ dotnet run --launch-profile http
 - O tutor remove só o que ele mesmo registrou, e o registro fica guardado como removido. Não há edição no MVP: para corrigir, remova e registre de novo.
 - A clínica autorizada vê os registros do tutor, só para leitura. O tutor vigente vê as vacinas da clínica e os próprios registros juntos.
 
+### Exames e documentos
+
+- Documento: tipo (exame, laudo, atestado ou outro), data (não pode estar no futuro), descrição e arquivo, todos obrigatórios.
+- Arquivo: PDF, JPEG ou PNG, até 10 MB. O tipo é conferido pelos primeiros bytes do arquivo, não pela extensão. O nome guardado é só o nome do arquivo, sem pastas. O arquivo fica numa tabela separada (`documentos_arquivos`), no schema de quem enviou.
+- Download sempre como anexo (`Content-Disposition: attachment` e `X-Content-Type-Options: nosniff`), pelo backend de quem guarda o arquivo, depois de conferir o acesso ao pet no Cadastro Animal com a identidade de quem pede.
+- Documento da clínica: só é enviado se a clínica tiver acesso ao pet. O tutor vigente e todas as clínicas autorizadas veem os documentos de todas as clínicas, como no histórico clínico. Só a clínica autora remove.
+- Documento do tutor: nasce **não compartilhado**, a não ser que o tutor marque a opção. A clínica autorizada só vê e baixa os compartilhados. Só quem enviou muda o compartilhamento ou remove.
+- Remover não apaga: o documento e o arquivo ficam guardados e somem das listas e dos downloads.
+
 ## Onde mexer
 
 | O quê | Arquivo |
@@ -175,6 +194,10 @@ dotnet run --launch-profile http
 | Tutor · formulário de registro de saúde | `tutor-web/Areas/Saude/Views/Saude/Novo.cshtml` |
 | Tutor · regras de saúde (validação, origens, compartilhamento) | `tutor-web/Areas/Saude/Services/SaudeService.cs` |
 | Tutor · tabela `registros_saude` | `tutor-web/Areas/Saude/Models/RegistroSaude.cs` e `tutor-web/Data/TutorDbContext.cs` |
+| Tutor · página Exames e documentos | `tutor-web/Areas/Documentos/Views/Documentos/Index.cshtml` |
+| Tutor · formulário de envio de documento | `tutor-web/Areas/Documentos/Views/Documentos/Novo.cshtml` |
+| Tutor · regras de documentos (arquivo, compartilhamento, downloads) | `tutor-web/Areas/Documentos/Services/DocumentosService.cs` |
+| Tutor · tabelas `documentos` e `documentos_arquivos` | `tutor-web/Areas/Documentos/Models/DocumentoTutor.cs` e `tutor-web/Data/TutorDbContext.cs` |
 | Tutor · layout e menu | `tutor-web/Views/Shared/_Layout.cshtml` |
 | Clínica · cadastrar pet (microchip, tutor e pet) | `clinica-web/app/modulos/cadastro/views/novo.html` |
 | Clínica · regras do cadastro de pet | `clinica-web/app/modulos/cadastro/services.py` |
@@ -190,7 +213,9 @@ dotnet run --launch-profile http
 | Clínica · regras do prontuário (acesso, edição, versões) | `clinica-web/app/modulos/prontuario/services.py` |
 | Clínica · catálogo (tela, regras e API) | `clinica-web/app/modulos/catalogo/` |
 | Clínica · vacinas aplicadas (campos, tabela e regras) | `clinica-web/app/modulos/vacinacao/views/_macros.html` e `services.py` |
-| Clínica · leitura dos registros do tutor | `clinica-web/app/integracoes/tutor_web/client.py` |
+| Clínica · documentos (envio, download, regras e API) | `clinica-web/app/modulos/documentos/` |
+| Clínica · seção de documentos no prontuário | `clinica-web/app/modulos/prontuario/views/pet.html` |
+| Clínica · leitura dos registros e documentos do tutor | `clinica-web/app/integracoes/tutor_web/client.py` |
 | Clínica · itens da receita (campos e tabela) | `clinica-web/app/modulos/receituario/views/_macros.html` |
 | Clínica · regras da receita | `clinica-web/app/modulos/receituario/services.py` |
 | Clínica · contrato JSON do histórico para o Tutor | `clinica-web/app/modulos/prontuario/contratos.py` |

@@ -8,6 +8,8 @@ from app.modulos.catalogo.controllers import api as catalogo_api
 from app.modulos.catalogo.controllers import router as catalogo_router
 from app.modulos.clinicas.controllers import api as clinicas_api
 from app.modulos.clinicas.controllers import router as clinicas_router
+from app.modulos.documentos.controllers import api as documentos_api
+from app.modulos.documentos.controllers import router as documentos_router
 from app.modulos.prontuario.controllers import api as prontuario_api
 from app.modulos.prontuario.controllers import router as prontuario_router
 from app.modulos.veterinarios.controllers import router as veterinarios_router
@@ -24,6 +26,8 @@ app.include_router(prontuario_router)
 app.include_router(prontuario_api)
 app.include_router(catalogo_router)
 app.include_router(catalogo_api)
+app.include_router(documentos_router)
+app.include_router(documentos_api)
 
 
 @app.get("/", include_in_schema=False)

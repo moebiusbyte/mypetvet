@@ -1,0 +1,47 @@
+@model NovoDocumentoViewModel
+@{
+    ViewData["Title"] = "Enviar documento";
+    var petId = Context.GetRouteValue("petId");
+}
+
+<h1>Enviar documento · @Model.PetNome</h1>
+
+<form asp-action="Novo" asp-route-petId="@petId" method="post" enctype="multipart/form-data" class="col-md-6">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="Tipo" class="form-label">Tipo</label>
+        <select asp-for="Tipo" class="form-select" asp-items="@(new SelectList(DocumentoTutor.Tipos, "Key", "Value"))">
+            <option value="">—</option>
+        </select>
+        <span asp-validation-for="Tipo" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Data" class="form-label">Data do documento</label>
+        <input asp-for="Data" class="form-control" />
+        <span asp-validation-for="Data" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Descricao" class="form-label"></label>
+        <input asp-for="Descricao" class="form-control" placeholder="ex.: hemograma completo" />
+        <span asp-validation-for="Descricao" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Arquivo" class="form-label">Arquivo</label>
+        <input asp-for="Arquivo" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" />
+        <div class="form-text">PDF, JPEG ou PNG, até 10 MB.</div>
+        <span asp-validation-for="Arquivo" class="text-danger"></span>
+    </div>
+
+    <div class="form-check mb-3">
+        <input asp-for="Compartilhado" class="form-check-input" />
+        <label asp-for="Compartilhado" class="form-check-label"></label>
+        <div class="form-text">Você pode mudar isso depois. As clínicas que não estiverem autorizadas não veem nada.</div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Enviar</button>
+    <a asp-action="Index" asp-route-petId="@petId" class="btn btn-link">Cancelar</a>
+</form>

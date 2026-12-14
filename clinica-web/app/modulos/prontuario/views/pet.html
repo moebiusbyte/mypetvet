@@ -66,5 +66,55 @@
 {% else %}
 <p class="muted">Nenhum registro do tutor.</p>
 {% endif %}
+
+<h2 id="documentos">Exames e documentos</h2>
+{% if documento_salvo %}<div class="aviso ok" id="documento-salvo">Documento enviado.</div>{% endif %}
+<p><a href="/documentos/novo?clinica_id={{ clinica_id }}&pet_id={{ pet.id }}">+ Enviar documento</a></p>
+{% if documentos %}
+<table id="documentos-clinicas">
+    <thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Enviado por</th><th>Arquivo</th><th></th></tr></thead>
+    <tbody>
+    {% for d in documentos %}
+        <tr>
+            <td>{{ d.data|data_br }}</td>
+            <td>{{ d.tipo_rotulo }}</td>
+            <td>{{ d.descricao }}</td>
+            <td>{{ nomes_clinicas_docs[d.clinica_id] }}{% if d.clinica_id|string == clinica_id %} <span class="muted">(esta)</span>{% endif %}</td>
+            <td><a href="/documentos/{{ d.id }}/arquivo?clinica_id={{ clinica_id }}">{{ d.nome_arquivo }}</a> <span class="muted">({{ (d.tamanho / 1024)|round(0)|int }} KB)</span></td>
+            <td>{% if d.clinica_id|string == clinica_id %}
+                <form class="inline" method="post" action="/documentos/{{ d.id }}/remover" onsubmit="return confirm('Remover este documento? Ele fica guardado, mas some das listas.')">
+                    <input type="hidden" name="clinica_id" value="{{ clinica_id }}">
+                    <button type="submit">Remover</button>
+                </form>
+            {% endif %}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="muted">Nenhum documento enviado por clínicas.</p>
+{% endif %}
+
+<h3>Compartilhados pelo tutor</h3>
+<p class="muted">Só aparecem os documentos que o tutor escolheu compartilhar.</p>
+{% if aviso_documentos_tutor %}
+<div class="aviso erro" id="aviso-documentos-tutor">{{ aviso_documentos_tutor }}</div>
+{% elif documentos_tutor %}
+<table id="documentos-tutor">
+    <thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Arquivo</th></tr></thead>
+    <tbody>
+    {% for d in documentos_tutor %}
+        <tr>
+            <td>{{ d.data|data_br }}</td>
+            <td>{{ tipos_documento.get(d.tipo, d.tipo) }}</td>
+            <td>{{ d.descricao }}</td>
+            <td><a href="/documentos/tutor/{{ pet.id }}/{{ d.id }}?clinica_id={{ clinica_id }}">{{ d.nomeArquivo }}</a> <span class="muted">({{ (d.tamanho / 1024)|round(0)|int }} KB)</span></td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="muted">O tutor não compartilhou documentos.</p>
+{% endif %}
 {% endif %}
 {% endblock %}
