@@ -36,7 +36,11 @@ class ItemReceita(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     receita_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("clinica.receitas.id", ondelete="CASCADE"), index=True)
     ordem: Mapped[int] = mapped_column(Integer)
-    medicamento: Mapped[str] = mapped_column(String(200))   # texto livre; catálogo fica para "medicamentos e vacinas"
+    # Item do catálogo (ADR-005). Vazio só nas receitas antigas, de antes do catálogo.
+    catalogo_item_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("clinica.catalogo_itens.id", ondelete="RESTRICT"))
+    # Nome como era na emissão: o histórico não muda se o catálogo mudar.
+    medicamento: Mapped[str] = mapped_column(String(200))
     dose: Mapped[str] = mapped_column(String(100))
     via: Mapped[str | None] = mapped_column(String(50))
     frequencia: Mapped[str] = mapped_column(String(100))

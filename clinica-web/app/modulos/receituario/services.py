@@ -9,11 +9,14 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.modulos.catalogo import services as catalogo
 from app.modulos.receituario.models import ItemReceita, Receita, ReceitaVersao
 
-CAMPOS_ITEM = ("medicamento", "dose", "via", "frequencia", "duracao", "observacoes")
-OBRIGATORIOS = {"medicamento": "Informe o medicamento.", "dose": "Informe a dose.",
-                "frequencia": "Informe a frequência."}
+# Campos digitados no formulário; "medicamento" vem do catálogo (ADR-005).
+CAMPOS_FORM = ("catalogo_item_id", "dose", "via", "frequencia", "duracao", "observacoes")
+CAMPOS_ITEM = ("catalogo_item_id", "medicamento", "dose", "via", "frequencia", "duracao", "observacoes")
+TIPOS_PRESCREVIVEIS = ("medicamento", "vermifugo")
+OBRIGATORIOS = {"dose": "Informe a dose.", "frequencia": "Informe a frequência."}
 LINHAS_EM_BRANCO = 2   # linhas vazias extras no formulário, para acrescentar itens
 
 
@@ -21,21 +24,31 @@ class ReceitaSemItens(Exception):
     """Uma receita emitida não pode ficar sem itens (anular receita fica no backlog)."""
 
 
-def ler_itens(form: dict[str, str]) -> tuple[list[dict], dict[str, str]]:
+def opcoes(s: Session):
+    """Medicamentos e vermífugos ativos do catálogo, para o combo de cada item."""
+    return catalogo.listar(s, tipos=TIPOS_PRESCREVIVEIS, situacao="ativo")
+
+
+def ler_itens(s: Session, form: dict[str, str]) -> tuple[list[dict], dict[str, str]]:
     """Lê os campos itens-{i}-{campo} do formulário. Linhas totalmente vazias são ignoradas.
 
+    O medicamento precisa ser um item ativo do catálogo (ADR-005, decisão 6).
     Devolve (itens, erros). Os erros usam a chave do campo, ex.: "itens-0-dose".
     """
     indices = sorted({int(k.split("-")[1]) for k in form if k.startswith("itens-") and k.split("-")[1].isdigit()})
     itens, erros = [], {}
     for i in indices:
-        item = {c: (form.get(f"itens-{i}-{c}") or "").strip() or None for c in CAMPOS_ITEM}
+        item = {c: (form.get(f"itens-{i}-{c}") or "").strip() or None for c in CAMPOS_FORM}
         if not any(item.values()):
             continue
+        do_catalogo = catalogo.obter_ativo(s, item["catalogo_item_id"], TIPOS_PRESCREVIVEIS)
+        if do_catalogo is None:
+            erros[f"itens-{i}-catalogo_item_id"] = "Escolha um medicamento ou vermífugo do catálogo."
         for campo, msg in OBRIGATORIOS.items():
             if not item[campo]:
                 erros[f"itens-{i}-{campo}"] = msg
-        itens.append(item)
+        item["medicamento"] = do_catalogo.nome if do_catalogo else None
+        itens.append({c: item[c] for c in CAMPOS_ITEM})
     return itens, erros
 
 
@@ -47,7 +60,9 @@ def linhas_do_formulario(itens: list[dict]) -> list[dict]:
 def itens_como_dicts(receita: Receita | None) -> list[dict]:
     if receita is None:
         return []
-    return [{c: getattr(i, c) for c in CAMPOS_ITEM} for i in receita.itens]
+    # catalogo_item_id como texto, para comparar com o formulário e guardar em JSON.
+    return [{c: (str(v) if c == "catalogo_item_id" and v is not None else v)
+             for c in CAMPOS_ITEM for v in [getattr(i, c)]} for i in receita.itens]
 
 
 def _novos_itens(itens: list[dict]) -> list[ItemReceita]:

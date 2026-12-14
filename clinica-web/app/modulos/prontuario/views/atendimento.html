@@ -1,5 +1,6 @@
 {% extends "core/base.html" %}
 {% from "receituario/_macros.html" import tabela_itens %}
+{% from "vacinacao/_macros.html" import tabela_vacinas %}
 {% block titulo %}Atendimento{% endblock %}
 {% block conteudo %}
 <p><a href="/prontuario?clinica_id={{ clinica_id }}&pet_id={{ at.pet_id }}">← Prontuário de {{ pet.nome }}</a></p>
@@ -20,6 +21,13 @@
     <dt>Versão</dt><dd id="versao">{{ at.versao }}</dd>
 </dl>
 
+<h2>Vacinas aplicadas</h2>
+{% if vacinas %}
+<div id="vacinas">{{ tabela_vacinas(vacinas) }}</div>
+{% else %}
+<p class="muted">Nenhuma vacina aplicada neste atendimento.</p>
+{% endif %}
+
 <h2>Receita</h2>
 {% if itens %}
 <p class="muted">Emitida em {{ (receita.emitida_em|local).strftime("%d/%m/%Y %H:%M") }}{% if receita.versao > 1 %} · versão {{ receita.versao }}{% endif %}</p>
@@ -29,12 +37,12 @@
 {% endif %}
 
 {% if pode_editar %}
-<p><a href="/prontuario/atendimentos/{{ at.id }}/editar?clinica_id={{ clinica_id }}">Editar atendimento ou receita</a></p>
+<p><a href="/prontuario/atendimentos/{{ at.id }}/editar?clinica_id={{ clinica_id }}">Editar atendimento, vacinas ou receita</a></p>
 {% else %}
 <p class="muted">Registrado por outra clínica: só ela pode editar.</p>
 {% endif %}
 
-{% if versoes or versoes_receita %}
+{% if versoes or versoes_receita or versoes_vacinas %}
 <h2>Versões anteriores</h2>
 {% for v in versoes %}
 <details class="versao">
@@ -49,6 +57,12 @@
         <dt>Diagnóstico</dt><dd>{{ v.dados.diagnostico or "—" }}</dd>
         <dt>Conduta</dt><dd>{{ v.dados.conduta or "—" }}</dd>
     </dl>
+</details>
+{% endfor %}
+{% for v in versoes_vacinas %}
+<details class="versao">
+    <summary>Vacinas · versão {{ v.versao }} · substituída em {{ (v.em|local).strftime("%d/%m/%Y %H:%M") }} por {{ v.por.nome if v.por else "—" }}</summary>
+    {{ tabela_vacinas(v.vacinas) }}
 </details>
 {% endfor %}
 {% for v in versoes_receita %}

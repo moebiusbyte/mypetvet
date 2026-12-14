@@ -1,0 +1,39 @@
+@model TabelaSaude
+
+<h2 class="h5 mt-4">@Model.Titulo</h2>
+@if (Model.Linhas.Count == 0)
+{
+    <p class="text-muted">@Model.Vazio</p>
+}
+else
+{
+    <table class="table table-sm" id="@Model.Id">
+        <thead>
+            <tr><th>Data</th><th>Item</th><th>Detalhes</th>@if (Model.ComProximaDose) { <th>Próxima dose</th> }<th>Registrado por</th><th></th></tr>
+        </thead>
+        <tbody>
+        @foreach (var l in Model.Linhas)
+        {
+            <tr>
+                <td>@l.Data.ToString("dd/MM/yyyy")</td>
+                <td>@l.Nome</td>
+                <td>@(l.Detalhe ?? "—")</td>
+                @if (Model.ComProximaDose) { <td>@(l.ProximaDose?.ToString("dd/MM/yyyy") ?? "—")</td> }
+                <td>
+                    @if (l.DaClinica) { <span class="badge text-bg-info">Clínica</span> } else { <span class="badge text-bg-light border">Tutor</span> }
+                    @l.Origem
+                </td>
+                <td>
+                    @if (l.PodeRemover)
+                    {
+                        <form asp-action="Remover" asp-route-petId="@Model.PetId" asp-route-id="@l.RegistroId" method="post"
+                              onsubmit="return confirm('Remover este registro?');">
+                            <button class="btn btn-link btn-sm p-0">Remover</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}

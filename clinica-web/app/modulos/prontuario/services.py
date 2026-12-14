@@ -3,7 +3,7 @@
 - Só registra ou edita atendimento quem tem acesso ao pet no Cadastro Animal.
 - A clínica autorizada vê o histórico consolidado, de todas as clínicas.
 - Só a clínica autora edita; cada edição guarda a versão anterior.
-- Atendimento e receita são gravados juntos, numa única transação.
+- Atendimento, receita e vacinas são gravados juntos, numa única transação (ADR-005).
 """
 
 import uuid
@@ -19,6 +19,7 @@ from app.modulos.cadastro import services as cadastro
 from app.modulos.clinicas import services as clinicas
 from app.modulos.prontuario.models import Atendimento, AtendimentoVersao
 from app.modulos.receituario import services as receituario
+from app.modulos.vacinacao import services as vacinacao
 from app.modulos.veterinarios import services as veterinarios
 
 CAMPOS = ("data", "motivo", "anamnese", "peso_kg", "temperatura_c", "diagnostico", "conduta")
@@ -124,19 +125,21 @@ def linha_do_tempo(s: Session, at: Atendimento) -> list[dict]:
 
 def _validar_tudo(s: Session, clinica_id: str, form: dict, campo_vet: str):
     dados, erros = validar(form)
-    itens, erros_itens = receituario.ler_itens(form)
+    itens, erros_itens = receituario.ler_itens(s, form)
     erros.update(erros_itens)
+    vacinas, erros_vacinas = vacinacao.ler_itens(s, form, dados["data"] if "data" not in erros else None)
+    erros.update(erros_vacinas)
     vet = veterinarios.obter_ativo_da_clinica(s, form.get(campo_vet), clinica_id)
     if vet is None:
         erros[campo_vet] = "Escolha um veterinário ativo desta clínica."
-    return dados, itens, vet, erros
+    return dados, itens, vacinas, vet, erros
 
 
 async def registrar(s: Session, clinica_id: str, pet_id: str, form: dict) -> Resultado:
     acesso = await pet_para_atender(s, clinica_id, pet_id)
     if acesso.erro:
         return Resultado(erro=acesso.erro)
-    dados, itens, vet, erros = _validar_tudo(s, clinica_id, form, "veterinario_id")
+    dados, itens, vacinas, vet, erros = _validar_tudo(s, clinica_id, form, "veterinario_id")
     if erros:
         return Resultado(erros=erros)
 
@@ -145,7 +148,8 @@ async def registrar(s: Session, clinica_id: str, pet_id: str, form: dict) -> Res
     s.add(at)
     s.flush()                              # o atendimento precisa existir antes da receita (FK)
     receituario.emitir(s, at.id, itens)
-    s.commit()                             # atendimento + receita juntos
+    vacinacao.registrar(s, at.id, vacinas)
+    s.commit()                             # atendimento + receita + vacinas juntos
     return Resultado(atendimento=at)
 
 
@@ -158,15 +162,17 @@ async def editar(s: Session, atendimento_id: str, clinica_id: str, form: dict) -
     acesso = await pet_para_atender(s, clinica_id, str(at.pet_id))
     if acesso.erro:
         return Resultado(atendimento=at, erro=acesso.erro)
-    dados, itens, editor, erros = _validar_tudo(s, clinica_id, form, "editor_id")
+    dados, itens, vacinas, editor, erros = _validar_tudo(s, clinica_id, form, "editor_id")
     if erros:
         return Resultado(atendimento=at, erros=erros)
 
     # Trava a linha até o commit: duas edições ao mesmo tempo não se sobrepõem.
     s.refresh(at, with_for_update=True)
     receita = receituario.do_atendimento(s, at.id)
-    versao_form = (form.get("versao"), form.get("receita_versao"))
-    versao_atual = (str(at.versao), str(receita.versao if receita else 0))
+    vacinas_atuais = vacinacao.do_atendimento(s, at.id)
+    versao_form = (form.get("versao"), form.get("receita_versao"), form.get("vacinacao_versao"))
+    versao_atual = (str(at.versao), str(receita.versao if receita else 0),
+                    str(vacinas_atuais.versao if vacinas_atuais else 0))
     if versao_form != versao_atual:
         s.rollback()
         return Resultado(atendimento=at, erro="Este atendimento foi alterado por outra pessoa enquanto você editava. "
@@ -182,9 +188,15 @@ async def editar(s: Session, atendimento_id: str, clinica_id: str, form: dict) -
         mudou_receita = receituario.atualizar(s, at.id, itens, editor.id)
     except receituario.ReceitaSemItens:
         s.rollback()
-        return Resultado(atendimento=at, erros={"itens-0-medicamento": "A receita precisa de ao menos um item."})
+        return Resultado(atendimento=at, erros={"itens-0-catalogo_item_id": "A receita precisa de ao menos um item."})
 
-    if not (mudou_atendimento or mudou_receita):
+    try:
+        mudou_vacinas = vacinacao.atualizar(s, at.id, vacinas, editor.id)
+    except vacinacao.VacinacaoSemItens:
+        s.rollback()
+        return Resultado(atendimento=at, erros={"vacinas-0-catalogo_item_id": "Mantenha ao menos uma vacina."})
+
+    if not (mudou_atendimento or mudou_receita or mudou_vacinas):
         s.rollback()
         return Resultado(atendimento=at, erro="Nada foi alterado.")
     s.commit()
@@ -194,7 +206,7 @@ async def editar(s: Session, atendimento_id: str, clinica_id: str, form: dict) -
 # ---------- leitura pela API (Tutor Web) ----------
 
 async def historico_para_ator(s: Session, pet_id_texto: str, ator_tipo: str, ator_id: str) -> list[dict]:
-    """Histórico consolidado para o tutor vigente (ou clínica autorizada), com receitas.
+    """Histórico consolidado para o tutor vigente (ou clínica autorizada), com receitas e vacinas.
 
     Levanta SemAcesso se o Cadastro Animal negar, e client.CadastroAnimalIndisponivel se ele estiver fora.
     """
@@ -208,6 +220,7 @@ async def historico_para_ator(s: Session, pet_id_texto: str, ator_tipo: str, ato
 
     atendimentos = historico(s, pet_id)
     receitas = receituario.dos_atendimentos(s, [a.id for a in atendimentos])
+    vacinacoes = vacinacao.dos_atendimentos(s, [a.id for a in atendimentos])
     nomes_clinicas, vets = {}, {}
     resultado = []
     for a in atendimentos:
@@ -228,5 +241,6 @@ async def historico_para_ator(s: Session, pet_id_texto: str, ator_tipo: str, ato
             "receita": None if receita is None else {
                 "emitida_em": receita.emitida_em, "versao": receita.versao,
                 "itens": receituario.itens_como_dicts(receita)},
+            "vacinas": vacinacao.itens_como_dicts(vacinacoes.get(a.id)),
         })
     return resultado

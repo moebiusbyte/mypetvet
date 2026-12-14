@@ -22,6 +22,10 @@
     <dt class="col-sm-5">Tutor vigente</dt><dd class="col-sm-7">@Model.TutorVigenteNome</dd>
 </dl>
 
+<p>
+    <a class="btn btn-outline-primary btn-sm" asp-area="Saude" asp-controller="Saude" asp-action="Index" asp-route-petId="@Model.Id" id="link-saude">Saúde: vacinas, vermífugos e medicamentos</a>
+</p>
+
 <h2 class="h4 mt-4">Histórico clínico</h2>
 <p class="text-muted small">Atendimentos e receitas registrados pelas clínicas, de todas as clínicas que atenderam o pet.</p>
 
@@ -59,15 +63,35 @@ else
                     @if (a.Diagnostico is not null) { <dt class="col-sm-3">Diagnóstico</dt><dd class="col-sm-9">@a.Diagnostico</dd> }
                     @if (a.Conduta is not null) { <dt class="col-sm-3">Conduta</dt><dd class="col-sm-9">@a.Conduta</dd> }
                 </dl>
+                @if (a.Vacinas.Count > 0)
+                {
+                    <h3 class="h6 mt-3">Vacinas aplicadas</h3>
+                    <ul class="mb-0">
+                    @foreach (var v in a.Vacinas)
+                    {
+                        <li>@v.Vacina@(v.Lote is null ? "" : $" · lote {v.Lote}")@(v.ProximaDose is null ? "" : $" · próxima dose {v.ProximaDose:dd/MM/yyyy}")</li>
+                    }
+                    </ul>
+                }
                 @if (a.Receita is not null)
                 {
                     <h3 class="h6 mt-3">Receita</h3>
                     <table class="table table-sm mb-0">
-                        <thead><tr><th>Medicamento</th><th>Dose</th><th>Via</th><th>Frequência</th><th>Duração</th><th>Observações</th></tr></thead>
+                        <thead><tr><th>Medicamento</th><th>Dose</th><th>Via</th><th>Frequência</th><th>Duração</th><th>Observações</th><th></th></tr></thead>
                         <tbody>
                         @foreach (var i in a.Receita.Itens)
                         {
-                            <tr><td>@i.Medicamento</td><td>@i.Dose</td><td>@(i.Via ?? "—")</td><td>@i.Frequencia</td><td>@(i.Duracao ?? "—")</td><td>@(i.Observacoes ?? "—")</td></tr>
+                            <tr><td>@i.Medicamento</td><td>@i.Dose</td><td>@(i.Via ?? "—")</td><td>@i.Frequencia</td><td>@(i.Duracao ?? "—")</td><td>@(i.Observacoes ?? "—")</td>
+                                <td>
+                                    @* ADR-005, decisão 3: o tutor confirma ou ajusta antes de salvar. *@
+                                    <a class="small adicionar-medicamento" asp-area="Saude" asp-controller="Saude" asp-action="Novo"
+                                       asp-route-petId="@Model.Id" asp-route-tipo="medicamento"
+                                       asp-route-catalogoItemId="@i.CatalogoItemId" asp-route-dose="@i.Dose"
+                                       asp-route-frequencia="@i.Frequencia" asp-route-data="@a.Data.ToString("yyyy-MM-dd")"
+                                       asp-route-observacoes="@($"Receita de {a.Data:dd/MM/yyyy} ({a.ClinicaNome}). Duração: {i.Duracao ?? "não informada"}.{(i.Via is null ? "" : $" Via {i.Via}.")}")"
+                                       asp-route-origemAtendimentoId="@a.Id">Adicionar aos meus medicamentos</a>
+                                </td>
+                            </tr>
                         }
                         </tbody>
                     </table>

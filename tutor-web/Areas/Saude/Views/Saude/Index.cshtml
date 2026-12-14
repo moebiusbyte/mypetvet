@@ -1,0 +1,28 @@
+@model SaudePetViewModel
+@{
+    ViewData["Title"] = $"Saúde · {Model.PetNome}";
+}
+
+<h1>Saúde de @Model.PetNome</h1>
+<p class="text-muted">Vacinas, vermífugos e medicamentos. Os registros das clínicas e os seus aparecem juntos; a clínica autorizada também vê os seus.</p>
+
+@if (ViewData["Salvo"] is true)
+{
+    <div class="alert alert-success">Registro salvo.</div>
+}
+@if (Model.AvisoClinica is not null)
+{
+    <div class="alert alert-warning" id="aviso-clinica">@Model.AvisoClinica</div>
+}
+
+<p>
+    <a class="btn btn-primary btn-sm" asp-action="Novo" asp-route-petId="@Model.PetId" asp-route-tipo="vacina">+ Vacina</a>
+    <a class="btn btn-primary btn-sm" asp-action="Novo" asp-route-petId="@Model.PetId" asp-route-tipo="vermifugo">+ Vermífugo</a>
+    <a class="btn btn-primary btn-sm" asp-action="Novo" asp-route-petId="@Model.PetId" asp-route-tipo="medicamento">+ Medicamento</a>
+    <a class="btn btn-outline-secondary btn-sm" asp-area="Pets" asp-controller="Pets" asp-action="Detalhe" asp-route-id="@Model.PetId">Voltar ao pet</a>
+</p>
+
+<partial name="_TabelaSaude" model="@(new TabelaSaude(Model.PetId, "vacinas", "Vacinas", Model.Vacinas, true, "Nenhuma vacina registrada."))" />
+<partial name="_TabelaSaude" model="@(new TabelaSaude(Model.PetId, "vermifugos", "Vermífugos", Model.Vermifugos, true, "Nenhum vermífugo registrado."))" />
+<partial name="_TabelaSaude" model="@(new TabelaSaude(Model.PetId, "medicamentos-em-uso", "Medicamentos em uso", Model.MedicamentosEmUso, false, "Nenhum medicamento em uso."))" />
+<partial name="_TabelaSaude" model="@(new TabelaSaude(Model.PetId, "medicamentos-anteriores", "Medicamentos anteriores", Model.MedicamentosAnteriores, false, "Nenhum medicamento anterior."))" />

@@ -1,15 +1,23 @@
 {# Partes de tela do receituário, usadas pelas telas do prontuário. #}
 
-{% macro campos_itens(linhas, erros) %}
+{% macro campos_itens(linhas, erros, opcoes) %}
 <fieldset id="receita">
     <legend>Receita</legend>
-    <p class="muted">Deixe as linhas em branco se não houver prescrição. Obrigatórios por item: medicamento, dose e frequência.</p>
+    <p class="muted">Deixe as linhas em branco se não houver prescrição. Obrigatórios por item: medicamento (do <a href="/catalogo">catálogo</a>), dose e frequência.</p>
     <table class="itens">
         <thead><tr><th>Medicamento</th><th>Dose</th><th>Via</th><th>Frequência</th><th>Duração</th><th>Observações</th></tr></thead>
         <tbody>
         {% for item in linhas %}{% set i = loop.index0 %}
             <tr>
-            {% for campo in ["medicamento", "dose", "via", "frequencia", "duracao", "observacoes"] %}
+                <td>
+                    <select name="itens-{{ i }}-catalogo_item_id" aria-label="medicamento do item {{ i + 1 }}">
+                        <option value="">—</option>
+                        {% for o in opcoes %}<option value="{{ o.id }}" {% if item.catalogo_item_id == o.id|string %}selected{% endif %}>{{ o.nome }}{% if o.tipo == "vermifugo" %} (vermífugo){% endif %}</option>{% endfor %}
+                    </select>
+                    {% if item.medicamento and not item.catalogo_item_id %}<div class="muted">Antes: {{ item.medicamento }} (texto livre). Escolha do catálogo.</div>{% endif %}
+                    {% if erros["itens-" ~ i ~ "-catalogo_item_id"] %}<div class="erro-campo">{{ erros["itens-" ~ i ~ "-catalogo_item_id"] }}</div>{% endif %}
+                </td>
+            {% for campo in ["dose", "via", "frequencia", "duracao", "observacoes"] %}
                 <td>
                     <input name="itens-{{ i }}-{{ campo }}" value="{{ item[campo] or '' }}" aria-label="{{ campo }} do item {{ i + 1 }}">
                     {% set chave = "itens-" ~ i ~ "-" ~ campo %}

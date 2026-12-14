@@ -1,5 +1,6 @@
 {% extends "core/base.html" %}
 {% from "receituario/_macros.html" import campos_itens %}
+{% from "vacinacao/_macros.html" import campos_vacinas %}
 {% block titulo %}{{ "Editar atendimento" if at else "Novo atendimento" }}{% endblock %}
 {% block conteudo %}
 <h1>{{ "Editar atendimento" if at else "Novo atendimento" }}</h1>
@@ -17,7 +18,8 @@
     <input type="hidden" name="pet_id" value="{{ pet.id }}">
     {% if at %}
     <input type="hidden" name="versao" value="{{ form.versao }}">
-    <input type="hidden" name="receita_versao" value="{{ receita_versao }}">
+    <input type="hidden" name="receita_versao" value="{{ form.receita_versao }}">
+    <input type="hidden" name="vacinacao_versao" value="{{ form.vacinacao_versao }}">
     {% endif %}
 
     {% set campo_vet = "editor_id" if at else "veterinario_id" %}
@@ -59,7 +61,9 @@
         <textarea id="conduta" name="conduta" rows="2">{{ form.conduta or '' }}</textarea>
     </fieldset>
 
-    {{ campos_itens(linhas, erros) }}
+    {{ campos_vacinas(vacinas, erros, opcoes_vacinas) }}
+
+    {{ campos_itens(linhas, erros, opcoes_receita) }}
 
     <button type="submit">{{ "Salvar alterações" if at else "Registrar atendimento" }}</button>
     <a href="{{ '/prontuario/atendimentos/' ~ at.id ~ '?clinica_id=' ~ clinica_id if at else '/prontuario?clinica_id=' ~ clinica_id ~ '&pet_id=' ~ pet.id }}">Cancelar</a>

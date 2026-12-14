@@ -7,8 +7,8 @@ A veterinary management platform designed to streamline clinical operations, cen
 | Pasta | O que é | Tecnologia | Porta local |
 | --- | --- | --- | --- |
 | `cadastro-animal/` | Serviço dono do cadastro canônico do pet, dos tutores, da tutela e das autorizações de acesso | C# · ASP.NET Core API · EF Core | 5100 |
-| `tutor-web/` | MyPetVet Tutor | C# · ASP.NET Core MVC com Areas | 5200 |
-| `clinica-web/` | MyPetVet Clínica: cadastro de clínicas e veterinários, prontuário e receituário | Python · FastAPI + Jinja2 · SQLAlchemy + Alembic | 5300 |
+| `tutor-web/` | MyPetVet Tutor: pets e saúde (vacinas, vermífugos e medicamentos) | C# · ASP.NET Core MVC com Areas · EF Core | 5200 |
+| `clinica-web/` | MyPetVet Clínica: cadastro de clínicas e veterinários, catálogo de vacinas e medicamentos, prontuário, receituário e vacinas aplicadas | Python · FastAPI + Jinja2 · SQLAlchemy + Alembic | 5300 |
 
 Decisões de arquitetura (registradas no Notion do projeto):
 
@@ -16,17 +16,20 @@ Decisões de arquitetura (registradas no Notion do projeto):
 - **ADR-002:** o cadastro de clínicas é um módulo da Clínica Web, feito pelo administrador da própria clínica. O Tutor e o Cadastro Animal leem as clínicas pela API da Clínica Web.
 - **ADR-003:** a clínica pode cadastrar o pet (e o tutor) para quem não usa o app. Os tutores ficam no Cadastro Animal, a clínica que cadastra recebe acesso automático ao pet e confere o microchip antes de cadastrar. No Tutor, a clínica autorizada na criação é escolhida num combo.
 - **ADR-004:** prontuário e receituário são módulos da Clínica Web; o Tutor lê o histórico pela API dela. Cada clínica cadastra seus veterinários, e o atendimento é assinado por um deles. A receita sempre nasce dentro de um atendimento. Um registro salvo pode ser editado, e a versão anterior fica guardada.
+- **ADR-005:** vacinas e medicamentos ficam nos dois produtos, cada um com os seus. A clínica registra as vacinas que aplicou, dentro do atendimento. O tutor registra o que fez fora (Area Saude do Tutor, primeiras tabelas do schema `tutor`). Os dois lados veem tudo. Um catálogo único da plataforma, na Clínica Web e mantido pelas clínicas, é obrigatório em todos os formulários, inclusive na receita. Na receita, o tutor pode clicar em "Adicionar aos meus medicamentos". Não há lembretes no MVP.
 
 ### Como as aplicações conversam
 
 ```mermaid
 flowchart LR
   TW["Tutor Web :5200"] -->|"cria, lista e consulta pets"| CA["Cadastro Animal :5100"]
-  TW -->|"lista clínicas ativas e lê o histórico clínico"| CW["Clínica Web :5300"]
+  TW -->|"lista clínicas, lê histórico clínico e catálogo"| CW["Clínica Web :5300"]
   CW -->|"busca microchip, cadastra tutor e pet, confere acesso ao pet"| CA
   CA -->|"valida clínica"| CW
+  CW -->|"lê registros de saúde do tutor"| TW
   CA --> PG[("PostgreSQL · cadastro_animal")]
   CW --> PG2[("PostgreSQL · clinica")]
+  TW --> PG3[("PostgreSQL · tutor")]
 ```
 
 | De → para | Chamada | Para quê |
@@ -34,6 +37,9 @@ flowchart LR
 | Tutor → Cadastro Animal | `POST /pets`, `GET /pets/meus`, `GET /pets/{id}` | Cadastrar o pet, listar "meus pets" e ver o cadastro |
 | Tutor → Cadastro Animal | `GET /demo/tutores` (só em Development) | Montar o seletor "Agindo como" |
 | Tutor → Clínica Web | `GET /api/clinicas?situacao=ativa` | Montar o combo de clínicas que o tutor pode autorizar |
+| Tutor → Clínica Web | `GET /api/catalogo?tipo=...&situacao=ativo`, `GET /api/catalogo/{id}` | Combo de vacinas, vermífugos e medicamentos e conferência do item antes de gravar |
+| Tutor → Cadastro Animal | `GET /pets/{id}` com a identidade da clínica | Conferir se a clínica que pede os registros de saúde tem acesso ao pet |
+| Clínica Web → Tutor | `GET /api/pets/{id}/registros-saude` | Mostrar no prontuário, só para leitura, o que o tutor registrou |
 | Clínica Web → Cadastro Animal | `GET /pets?microchip=...` | Conferir se o pet já existe antes de cadastrar (devolve só o ID) |
 | Clínica Web → Cadastro Animal | `GET /tutores?cpf=...`, `POST /tutores` | Achar o tutor pelo CPF ou cadastrá-lo |
 | Clínica Web → Cadastro Animal | `POST /pets` | Cadastrar o pet pela clínica, com acesso automático para ela |
@@ -41,7 +47,7 @@ flowchart LR
 | Clínica Web → Cadastro Animal | `GET /pets/{id}` | Consultar um pet (só com autorização). Também confere o acesso antes de abrir o prontuário e, com a identidade do tutor, antes de entregar o histórico ao Tutor |
 | Cadastro Animal → Clínica Web | `GET /api/clinicas/{id}` | Conferir que a clínica existe e está ativa |
 
-Todas as chamadas têm timeout de 5 segundos. Se a Clínica Web estiver fora do ar, o Tutor ainda cadastra pets, mas não consegue autorizar clínicas naquele momento; e as clínicas não conseguem cadastrar pets nem tutores, porque o Cadastro Animal não tem como confirmar a clínica. A página do pet no Tutor continua abrindo, com um aviso no lugar do histórico clínico. Se o Cadastro Animal estiver fora, a clínica não abre prontuários, porque não tem como confirmar o acesso ao pet.
+Todas as chamadas têm timeout de 5 segundos. Se a Clínica Web estiver fora do ar, o Tutor ainda cadastra pets, mas não consegue autorizar clínicas naquele momento; e as clínicas não conseguem cadastrar pets nem tutores, porque o Cadastro Animal não tem como confirmar a clínica. A página do pet no Tutor continua abrindo, com um aviso no lugar do histórico clínico. Se o Cadastro Animal estiver fora, a clínica não abre prontuários, porque não tem como confirmar o acesso ao pet. Com a Clínica Web fora, a página Saúde do Tutor mostra só os registros do tutor, com um aviso, e não é possível registrar nada novo, porque o catálogo fica na Clínica Web. Com o Tutor fora, o prontuário abre normalmente, com um aviso no lugar dos registros do tutor.
 
 ## Rodar localmente
 
@@ -66,8 +72,9 @@ pip install -r requirements.txt
 alembic upgrade head            # cria/atualiza o schema clinica
 uvicorn app.main:app --port 5300 --reload
 
-# 5. Tutor Web (outro terminal)
+# 5. Tutor Web (outro terminal) — a mesma senha, uma vez; aplica as próprias migrações ao subir
 cd tutor-web
+dotnet user-secrets set "Postgres:Password" "<a mesma senha do .env>"
 dotnet run --launch-profile http
 ```
 
@@ -77,6 +84,7 @@ dotnet run --launch-profile http
 | --- | --- | --- |
 | Cadastro Animal | `dotnet ef migrations add NomeDaMudanca -o Data/Migrations` | automático ao subir em Development (ou `dotnet ef database update`) |
 | Clínica Web | `alembic revision --autogenerate -m "nome da mudança"` | `alembic upgrade head` |
+| Tutor Web | `dotnet ef migrations add NomeDaMudanca -o Data/Migrations` | automático ao subir em Development (ou `dotnet ef database update`) |
 
 ## Fluxo de teste (dados fictícios)
 
@@ -105,10 +113,19 @@ dotnet run --launch-profile http
 12. Abra o mesmo prontuário como **Clínica Norte**: **acesso negado**. Se ela tiver acesso, vê o histórico consolidado, mas não consegue editar o atendimento da Clínica Centro.
 13. No Tutor, como o tutor do pet, abra o pet: a seção **Histórico clínico** mostra o atendimento (marcado como "editado") e a receita.
 
+### Vacinas e medicamentos
+
+14. Em **Catálogo** na Clínica Web, cadastre alguns itens, por exemplo as vacinas **Antirrábica** e **V10**, o vermífugo **Drontal Plus** e o medicamento **Otomax**. O mesmo nome não se repete dentro do tipo, sem diferenciar maiúsculas. Desativar um item tira ele dos combos.
+15. No prontuário, registre um atendimento com **vacinas aplicadas** (lote e próxima dose são opcionais) e uma receita, ambas escolhidas no catálogo.
+16. No Tutor, abra o pet e clique em **Saúde**: a vacina da clínica aparece com a clínica e o veterinário. Registre uma vacina tomada numa campanha, um vermífugo e um medicamento sem data de fim (fica em **Medicamentos em uso**).
+17. Na página do pet, em **Histórico clínico**, clique em **Adicionar aos meus medicamentos** num item da receita. O formulário vem preenchido e, se o item for um vermífugo, abre na aba Vermífugo.
+18. Volte ao prontuário na Clínica Web: a seção **Registrado pelo tutor** mostra o que o tutor registrou.
+19. No Tutor, **Remover** um registro seu tira ele da lista. O registro continua guardado no banco como removido.
+
 ### Outros
 
-14. Em **Clínicas**, desative a Clínica Norte: ela some do combo do Tutor e do "Agindo como", mas continua cadastrada e pode ser reativada.
-15. `docker compose down` e `docker compose up -d` recriam o container do PostgreSQL mantendo o volume: os dados continuam lá.
+20. Em **Clínicas**, desative a Clínica Norte: ela some do combo do Tutor e do "Agindo como", mas continua cadastrada e pode ser reativada.
+21. `docker compose down` e `docker compose up -d` recriam o container do PostgreSQL mantendo o volume: os dados continuam lá.
 
 > **Identidade de teste.** No Tutor você escolhe "como qual tutor" agir (guardado num cookie), e na Clínica "como qual clínica". O cadastro de clínicas não exige login. O Cadastro Animal confia nos cabeçalhos `X-Ator-Tipo` e `X-Ator-Id`, que qualquer um pode forjar, e a lista `/demo/tutores` só existe em Development. Não use com dados reais antes de existir autenticação.
 
@@ -134,7 +151,17 @@ dotnet run --launch-profile http
 - Atendimento: obrigatórios veterinário ativo da clínica, data (não pode estar no futuro) e motivo. Peso em kg (maior que 0) e temperatura entre 30 e 45 °C, ambos opcionais. Também tem anamnese, diagnóstico e conduta.
 - Só registra, vê ou edita quem tem acesso ao pet no Cadastro Animal. A clínica autorizada vê o histórico **consolidado**, de todas as clínicas. O tutor vigente vê tudo no Tutor.
 - Receita: sempre dentro de um atendimento e gravada junto com ele. Cada item tem medicamento (texto livre), dose e frequência obrigatórios, e via, duração e observações opcionais.
+- Vacinas aplicadas pela clínica: dentro do atendimento, assinadas pelo veterinário do atendimento. Vacina do catálogo, lote e próxima dose opcionais (a próxima dose tem que ser depois do atendimento). Edição com versões, como a receita.
 - Edição: só a clínica que registrou edita. Cada edição grava a versão anterior (atendimento e receita, separadamente), com data e quem editou. Salvar sem mudanças não cria versão, e duas edições ao mesmo tempo não se sobrepõem: a segunda é recusada. Uma receita emitida não pode ficar sem itens.
+
+### Catálogo e registros do tutor
+
+- Catálogo: tipo (vacina, vermífugo ou medicamento), nome único dentro do tipo e situação. Único para toda a plataforma, mantido pelas clínicas, sem login nesta etapa. Um item inativo some dos combos, mas continua nos registros antigos.
+- O catálogo é obrigatório: receita (medicamento ou vermífugo), vacinas aplicadas e registros do tutor só aceitam itens ativos do tipo certo. Cada registro guarda o nome como era no momento. Receitas antigas, de antes do catálogo, continuam em texto livre. Para editá-las, é preciso trocar os itens por itens do catálogo.
+- Registro do tutor: item do catálogo e data (não pode estar no futuro). Por tipo: vacina tem local, lote e próxima dose; vermífugo tem dose e próxima dose; medicamento tem dose, frequência (obrigatórias) e data de fim. Sem data de fim, ou com data de fim a partir de hoje, o medicamento está **em uso**.
+- A próxima dose é só informativa: o MVP não envia lembretes.
+- O tutor remove só o que ele mesmo registrou, e o registro fica guardado como removido. Não há edição no MVP: para corrigir, remova e registre de novo.
+- A clínica autorizada vê os registros do tutor, só para leitura. O tutor vigente vê as vacinas da clínica e os próprios registros juntos.
 
 ## Onde mexer
 
@@ -144,6 +171,10 @@ dotnet run --launch-profile http
 | Tutor · meus pets | `tutor-web/Areas/Pets/Views/Pets/Index.cshtml` |
 | Tutor · formulário de cadastro do pet (combo de clínica) | `tutor-web/Areas/Pets/Views/Pets/Novo.cshtml` |
 | Tutor · detalhe do pet (ID e histórico clínico) | `tutor-web/Areas/Pets/Views/Pets/Detalhe.cshtml` |
+| Tutor · página Saúde (vacinas, vermífugos, medicamentos) | `tutor-web/Areas/Saude/Views/Saude/Index.cshtml` e `_TabelaSaude.cshtml` |
+| Tutor · formulário de registro de saúde | `tutor-web/Areas/Saude/Views/Saude/Novo.cshtml` |
+| Tutor · regras de saúde (validação, origens, compartilhamento) | `tutor-web/Areas/Saude/Services/SaudeService.cs` |
+| Tutor · tabela `registros_saude` | `tutor-web/Areas/Saude/Models/RegistroSaude.cs` e `tutor-web/Data/TutorDbContext.cs` |
 | Tutor · layout e menu | `tutor-web/Views/Shared/_Layout.cshtml` |
 | Clínica · cadastrar pet (microchip, tutor e pet) | `clinica-web/app/modulos/cadastro/views/novo.html` |
 | Clínica · regras do cadastro de pet | `clinica-web/app/modulos/cadastro/services.py` |
@@ -157,6 +188,9 @@ dotnet run --launch-profile http
 | Clínica · formulário de atendimento (novo e edição) | `clinica-web/app/modulos/prontuario/views/form.html` |
 | Clínica · detalhe do atendimento e versões | `clinica-web/app/modulos/prontuario/views/atendimento.html` |
 | Clínica · regras do prontuário (acesso, edição, versões) | `clinica-web/app/modulos/prontuario/services.py` |
+| Clínica · catálogo (tela, regras e API) | `clinica-web/app/modulos/catalogo/` |
+| Clínica · vacinas aplicadas (campos, tabela e regras) | `clinica-web/app/modulos/vacinacao/views/_macros.html` e `services.py` |
+| Clínica · leitura dos registros do tutor | `clinica-web/app/integracoes/tutor_web/client.py` |
 | Clínica · itens da receita (campos e tabela) | `clinica-web/app/modulos/receituario/views/_macros.html` |
 | Clínica · regras da receita | `clinica-web/app/modulos/receituario/services.py` |
 | Clínica · contrato JSON do histórico para o Tutor | `clinica-web/app/modulos/prontuario/contratos.py` |

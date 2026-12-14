@@ -1,0 +1,55 @@
+{% extends "core/base.html" %}
+{% block titulo %}Catálogo{% endblock %}
+{% block conteudo %}
+<h1>Catálogo de vacinas e medicamentos</h1>
+<p class="muted">Lista única da plataforma, mantida pelas clínicas. Receitas, vacinas aplicadas e registros do tutor só aceitam itens daqui.</p>
+
+{% if criado %}<div class="aviso ok">Item cadastrado.</div>{% endif %}
+
+<form method="post" action="/catalogo">
+    <fieldset>
+        <legend>Novo item</legend>
+        <label for="tipo">Tipo</label>
+        <select id="tipo" name="tipo">
+            <option value="">—</option>
+            {% for chave, rotulo in tipos.items() %}<option value="{{ chave }}" {% if form.tipo == chave %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+        </select>
+        {% if erros.tipo %}<div class="erro-campo">{{ erros.tipo }}</div>{% endif %}
+
+        <label for="nome">Nome</label>
+        <input id="nome" name="nome" value="{{ form.nome or '' }}" placeholder="ex.: Antirrábica, V10, Drontal Plus, Otomax">
+        {% if erros.nome %}<div class="erro-campo">{{ erros.nome }}</div>{% endif %}
+
+        <button type="submit">Cadastrar item</button>
+    </fieldset>
+</form>
+
+{% for chave, rotulo in tipos.items() %}
+{% set do_tipo = itens|selectattr("tipo", "equalto", chave)|list %}
+<h2>{{ rotulo }}s</h2>
+{% if do_tipo %}
+<table id="catalogo-{{ chave }}">
+    <thead><tr><th>Nome</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+    {% for i in do_tipo %}
+        <tr class="{{ 'inativa' if i.situacao == 'inativo' }}">
+            <td>{{ i.nome }}</td>
+            <td>{{ i.situacao }}</td>
+            <td>
+                <form method="post" action="/catalogo/{{ i.id }}/situacao" class="inline">
+                    {% if i.situacao == 'ativo' %}
+                    <input type="hidden" name="situacao" value="inativo"><button class="secundario">Desativar</button>
+                    {% else %}
+                    <input type="hidden" name="situacao" value="ativo"><button class="secundario">Reativar</button>
+                    {% endif %}
+                </form>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="muted">Nenhum item ainda.</p>
+{% endif %}
+{% endfor %}
+{% endblock %}

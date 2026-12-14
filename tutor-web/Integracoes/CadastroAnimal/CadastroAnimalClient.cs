@@ -68,11 +68,27 @@ public class CadastroAnimalClient(HttpClient http)
         }
     }
 
-    private async Task<HttpResponseMessage> EnviarAsync(HttpRequestMessage msg, Guid tutorId)
+    // Para a API de registros de saúde (ADR-005): a clínica pode ver este pet?
+    // Pergunta ao Cadastro Animal com a identidade da própria clínica.
+    public async Task<bool> ClinicaPodeConsultarAsync(Guid petId, string clinicaId)
+    {
+        using var msg = new HttpRequestMessage(HttpMethod.Get, $"pets/{petId}");
+        var resp = await EnviarAsync(msg, "clinica", clinicaId);
+        if (resp.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
+            return false;
+        if (!resp.IsSuccessStatusCode)
+            throw new CadastroAnimalException($"O Cadastro Animal respondeu {(int)resp.StatusCode}.");
+        return true;
+    }
+
+    private Task<HttpResponseMessage> EnviarAsync(HttpRequestMessage msg, Guid tutorId) =>
+        EnviarAsync(msg, "tutor", tutorId.ToString());
+
+    private async Task<HttpResponseMessage> EnviarAsync(HttpRequestMessage msg, string atorTipo, string atorId)
     {
         // Identidade de teste (ver cadastro-animal/Core/AtorDeTeste.cs).
-        msg.Headers.Add("X-Ator-Tipo", "tutor");
-        msg.Headers.Add("X-Ator-Id", tutorId.ToString());
+        msg.Headers.Add("X-Ator-Tipo", atorTipo);
+        msg.Headers.Add("X-Ator-Id", atorId);
         try
         {
             return await http.SendAsync(msg);

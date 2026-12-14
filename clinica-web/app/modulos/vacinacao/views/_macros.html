@@ -1,0 +1,44 @@
+{# Partes de tela das vacinas aplicadas, usadas pelas telas do prontuário. #}
+
+{% macro campos_vacinas(linhas, erros, opcoes) %}
+<fieldset id="vacinas">
+    <legend>Vacinas aplicadas</legend>
+    <p class="muted">Assinadas pelo veterinário do atendimento. A vacina vem do <a href="/catalogo">catálogo</a>; a próxima dose é só informativa.</p>
+    <table class="itens">
+        <thead><tr><th>Vacina</th><th>Lote</th><th>Próxima dose</th></tr></thead>
+        <tbody>
+        {% for v in linhas %}{% set i = loop.index0 %}
+            <tr>
+                <td>
+                    <select name="vacinas-{{ i }}-catalogo_item_id" aria-label="vacina {{ i + 1 }}">
+                        <option value="">—</option>
+                        {% for o in opcoes %}<option value="{{ o.id }}" {% if v.catalogo_item_id == o.id|string %}selected{% endif %}>{{ o.nome }}</option>{% endfor %}
+                    </select>
+                    {% if erros["vacinas-" ~ i ~ "-catalogo_item_id"] %}<div class="erro-campo">{{ erros["vacinas-" ~ i ~ "-catalogo_item_id"] }}</div>{% endif %}
+                </td>
+                <td><input name="vacinas-{{ i }}-lote" value="{{ v.lote or '' }}" aria-label="lote da vacina {{ i + 1 }}"></td>
+                <td>
+                    <input type="date" name="vacinas-{{ i }}-proxima_dose" value="{{ v.proxima_dose or '' }}" aria-label="próxima dose da vacina {{ i + 1 }}">
+                    {% if erros["vacinas-" ~ i ~ "-proxima_dose"] %}<div class="erro-campo">{{ erros["vacinas-" ~ i ~ "-proxima_dose"] }}</div>{% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</fieldset>
+{% endmacro %}
+
+{% macro tabela_vacinas(vacinas) %}
+<table class="itens">
+    <thead><tr><th>Vacina</th><th>Lote</th><th>Próxima dose</th></tr></thead>
+    <tbody>
+    {% for v in vacinas %}
+        <tr>
+            <td>{{ v.vacina }}</td>
+            <td>{{ v.lote or "—" }}</td>
+            <td>{{ v.proxima_dose|data_br if v.proxima_dose else "—" }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endmacro %}

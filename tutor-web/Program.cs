@@ -1,11 +1,25 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using TutorWeb.Areas.Pets.Services;
+using TutorWeb.Areas.Saude.Services;
 using TutorWeb.Core;
+using TutorWeb.Data;
 using TutorWeb.Integracoes.CadastroAnimal;
 using TutorWeb.Integracoes.ClinicaWeb;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+
+// Banco do Tutor (schema "tutor", ADR-005: primeiras tabelas). O texto vem de appsettings;
+// a senha vem de fora do repositório (user-secrets ou variável de ambiente Postgres__Password).
+var conexao = new NpgsqlConnectionStringBuilder(builder.Configuration.GetConnectionString("Tutor"))
+{
+    Password = builder.Configuration["Postgres:Password"],
+}.ConnectionString;
+builder.Services.AddDbContext<TutorDbContext>(o => o.UseNpgsql(conexao,
+    npg => npg.MigrationsHistoryTable("__ef_migrations", TutorDbContext.Schema)));
+builder.Services.AddSingleton(TimeProvider.System);
 // Tutor escolhido em "Agindo como" (identidade de teste, ADR-003).
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<TutorAtual>();
@@ -26,12 +40,19 @@ builder.Services.AddHttpClient<ClinicaWebClient>(http =>
 
 // Services das Areas (ADR-001).
 builder.Services.AddScoped<PetsService>();
+builder.Services.AddScoped<SaudeService>();
 
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
+}
+else
+{
+    // Em desenvolvimento, aplica as migrações pendentes ao subir (como o Cadastro Animal).
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<TutorDbContext>().Database.Migrate();
 }
 app.UseRouting();
 
@@ -43,6 +64,16 @@ app.MapAreaControllerRoute(
     areaName: "Pets",
     pattern: "pets/{action=Index}/{id?}",
     defaults: new { controller = "Pets" });
+
+// Area Saude: /saude/{petId}, /saude/{petId}/novo?tipo=vacina, /saude/{petId}/remover/{id}
+app.MapAreaControllerRoute(
+    name: "saude",
+    areaName: "Saude",
+    pattern: "saude/{petId:guid}/{action=Index}/{id?}",
+    defaults: new { controller = "Saude" });
+
+// API para a Clínica Web: GET /api/pets/{petId}/registros-saude (rota no próprio controller).
+app.MapControllers();
 
 app.MapControllerRoute(
     name: "default",

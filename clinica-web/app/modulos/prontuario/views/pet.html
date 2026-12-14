@@ -25,7 +25,7 @@
 
 {% if atendimentos %}
 <table id="historico">
-    <thead><tr><th>Data</th><th>Clínica</th><th>Veterinário</th><th>Motivo</th><th>Diagnóstico</th><th>Receita</th></tr></thead>
+    <thead><tr><th>Data</th><th>Clínica</th><th>Veterinário</th><th>Motivo</th><th>Diagnóstico</th><th>Vacinas</th><th>Receita</th></tr></thead>
     <tbody>
     {% for a in atendimentos %}{% set v = vets[a.veterinario_id] %}
         <tr>
@@ -34,6 +34,7 @@
             <td>{{ v.nome if v else "—" }}</td>
             <td>{{ a.motivo }}{% if a.versao > 1 %} <span class="muted">(editado)</span>{% endif %}</td>
             <td>{{ a.diagnostico or "—" }}</td>
+            <td>{% if vacinacoes.get(a.id) %}{{ vacinacoes[a.id].vacinas|map(attribute="vacina")|join(", ") }}{% else %}—{% endif %}</td>
             <td>{% if receitas.get(a.id) %}{{ receitas[a.id].itens|length }} item(ns){% else %}—{% endif %}</td>
         </tr>
     {% endfor %}
@@ -41,6 +42,29 @@
 </table>
 {% else %}
 <p class="muted">Nenhum atendimento registrado ainda.</p>
+{% endif %}
+
+<h2>Registrado pelo tutor</h2>
+<p class="muted">Vacinas, vermífugos e medicamentos que o tutor registrou no MyPetVet Tutor. Só leitura.</p>
+{% if aviso_tutor %}
+<div class="aviso erro" id="aviso-tutor">{{ aviso_tutor }}</div>
+{% elif registros_tutor %}
+<table id="registros-tutor">
+    <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th>Detalhes</th><th>Próxima dose / fim</th></tr></thead>
+    <tbody>
+    {% for r in registros_tutor %}
+        <tr>
+            <td>{{ r.data|data_br }}</td>
+            <td>{{ r.tipoRotulo }}</td>
+            <td>{{ r.nome }}</td>
+            <td>{{ [r.dose, r.frequencia, r.local, ("lote " ~ r.lote) if r.lote, r.observacoes]|select|join(" · ") or "—" }}</td>
+            <td>{% if r.proximaDose %}{{ r.proximaDose|data_br }}{% elif r.tipo == "medicamento" %}{{ ("até " ~ (r.dataFim|data_br)) if r.dataFim else "em uso" }}{% else %}—{% endif %}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="muted">Nenhum registro do tutor.</p>
 {% endif %}
 {% endif %}
 {% endblock %}
