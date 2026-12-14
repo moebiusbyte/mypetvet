@@ -12,6 +12,8 @@ from app.integracoes.cadastro_animal import client
 from app.integracoes.tutor_web import client as tutor_web
 from app.modulos.cadastro import services as cadastro
 from app.modulos.clinicas import services as clinicas
+from app.modulos.documentos import services as documentos
+from app.modulos.documentos.models import TIPOS as TIPOS_DOCUMENTO
 from app.modulos.prontuario import services
 from app.modulos.prontuario.contratos import AtendimentoHistorico
 from app.modulos.receituario import services as receituario
@@ -32,7 +34,8 @@ def _clinicas(s: Session, clinica_id: str):
 
 
 @router.get("")
-async def pet(request: Request, clinica_id: str = "", pet_id: str = "", s: Session = Depends(sessao)):
+async def pet(request: Request, clinica_id: str = "", pet_id: str = "", documento: str = "",
+              s: Session = Depends(sessao)):
     """Histórico consolidado do pet, visto pela clínica autorizada."""
     ativas, clinica_id = _clinicas(s, clinica_id)
     contexto = {"clinicas": ativas, "clinica_id": clinica_id, "pet_id": pet_id}
@@ -54,6 +57,14 @@ async def pet(request: Request, clinica_id: str = "", pet_id: str = "", s: Sessi
                 contexto["registros_tutor"] = await tutor_web.registros_saude(acesso.pet.id, clinica_id)
             except tutor_web.TutorWebIndisponivel:
                 contexto["aviso_tutor"] = "Os registros feitos pelo tutor estão indisponíveis no momento."
+            # Exames e documentos (ADR-006): os das clínicas e os que o tutor compartilhou.
+            docs = documentos.do_pet(s, acesso.pet.id)
+            contexto.update(documentos=docs, documento_salvo=documento, tipos_documento=TIPOS_DOCUMENTO,
+                            nomes_clinicas_docs={d.clinica_id: _nome_clinica(s, d.clinica_id) for d in docs})
+            try:
+                contexto["documentos_tutor"] = await tutor_web.documentos_compartilhados(acesso.pet.id, clinica_id)
+            except tutor_web.TutorWebIndisponivel:
+                contexto["aviso_documentos_tutor"] = "Os documentos compartilhados pelo tutor estão indisponíveis no momento."
     return templates.TemplateResponse(request, "prontuario/pet.html", contexto)
 
 

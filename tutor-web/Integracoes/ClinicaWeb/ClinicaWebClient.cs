@@ -26,6 +26,14 @@ public record AtendimentoHistorico(
 // Contrato de GET /api/catalogo na Clínica Web (ADR-005). Tipo: vacina | vermifugo | medicamento.
 public record ItemCatalogo(Guid Id, string Tipo, string Nome, string Situacao);
 
+// Contrato de GET /api/pets/{id}/documentos na Clínica Web (ADR-006): documentos enviados pelas clínicas.
+public record DocumentoClinica(
+    Guid Id, Guid ClinicaId, string ClinicaNome, string Tipo, DateOnly Data, string Descricao,
+    string NomeArquivo, string ContentType, int Tamanho, DateTimeOffset CriadoEm);
+
+// Arquivo baixado de outra aplicação, para repassar ao navegador.
+public record ArquivoBaixado(string ContentType, string Nome, byte[] Conteudo);
+
 public class ClinicaWebIndisponivelException(string mensagem) : Exception(mensagem);
 
 // Cliente HTTP da Clínica Web. Timeout configurado no Program.cs.
@@ -93,5 +101,53 @@ public class ClinicaWebClient(HttpClient http)
         {
             throw new ClinicaWebIndisponivelException(fora);
         }
+    }
+
+    // Documentos enviados pelas clínicas (ADR-006). A Clínica Web confere no Cadastro Animal
+    // que este tutor é o tutor vigente; se não for, responde 404 e aqui vira lista vazia.
+    public async Task<List<DocumentoClinica>> DocumentosAsync(Guid petId, Guid tutorId)
+    {
+        const string fora = "Os documentos das clínicas estão indisponíveis no momento.";
+        try
+        {
+            using var resp = await http.SendAsync(ComoTutor(HttpMethod.Get, $"api/pets/{petId}/documentos", tutorId));
+            if (resp.StatusCode == HttpStatusCode.NotFound) return [];
+            if (!resp.IsSuccessStatusCode) throw new ClinicaWebIndisponivelException(fora);
+            return await resp.Content.ReadFromJsonAsync<List<DocumentoClinica>>() ?? [];
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            throw new ClinicaWebIndisponivelException(fora);
+        }
+    }
+
+    // Arquivo de um documento da clínica. Null se não existir ou se o tutor não tiver acesso.
+    public async Task<ArquivoBaixado?> BaixarDocumentoAsync(Guid petId, Guid documentoId, Guid tutorId)
+    {
+        const string fora = "O documento está indisponível no momento. Tente novamente em instantes.";
+        try
+        {
+            using var resp = await http.SendAsync(
+                ComoTutor(HttpMethod.Get, $"api/pets/{petId}/documentos/{documentoId}/arquivo", tutorId));
+            if (resp.StatusCode == HttpStatusCode.NotFound) return null;
+            if (!resp.IsSuccessStatusCode) throw new ClinicaWebIndisponivelException(fora);
+            var cabecalho = resp.Content.Headers;
+            var nome = cabecalho.ContentDisposition?.FileNameStar ?? cabecalho.ContentDisposition?.FileName?.Trim('"') ?? "arquivo";
+            return new ArquivoBaixado(cabecalho.ContentType?.MediaType ?? "application/octet-stream", nome,
+                await resp.Content.ReadAsByteArrayAsync());
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            throw new ClinicaWebIndisponivelException(fora);
+        }
+    }
+
+    // Identidade de teste (ADR-003), a mesma enviada ao Cadastro Animal.
+    private static HttpRequestMessage ComoTutor(HttpMethod metodo, string caminho, Guid tutorId)
+    {
+        var msg = new HttpRequestMessage(metodo, caminho);
+        msg.Headers.Add("X-Ator-Tipo", "tutor");
+        msg.Headers.Add("X-Ator-Id", tutorId.ToString());
+        return msg;
     }
 }

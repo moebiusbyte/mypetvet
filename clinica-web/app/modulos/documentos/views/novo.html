@@ -1,0 +1,39 @@
+{% extends "core/base.html" %}
+{% block titulo %}Enviar documento{% endblock %}
+{% block conteudo %}
+<h1>Enviar documento</h1>
+<p class="muted">{{ pet.nome }} · {{ pet.especie }} · enviado por {{ clinica.nome_fantasia if clinica else "—" }}</p>
+<p class="muted">O tutor e as clínicas autorizadas pelo tutor verão este documento.</p>
+
+{% if erros %}<div class="aviso erro">Corrija os campos destacados.</div>{% endif %}
+
+<form method="post" action="/documentos/novo" enctype="multipart/form-data">
+    <input type="hidden" name="clinica_id" value="{{ clinica_id }}">
+    <input type="hidden" name="pet_id" value="{{ pet.id }}">
+
+    <label for="tipo">Tipo</label>
+    <select id="tipo" name="tipo">
+        <option value="">—</option>
+        {% for chave, rotulo in tipos.items() %}
+        <option value="{{ chave }}" {% if form.tipo == chave %}selected{% endif %}>{{ rotulo }}</option>
+        {% endfor %}
+    </select>
+    {% if erros.tipo %}<div class="erro-campo">{{ erros.tipo }}</div>{% endif %}
+
+    <label for="data">Data do documento</label>
+    <input id="data" name="data" type="date" value="{{ form.data or '' }}">
+    {% if erros.data %}<div class="erro-campo">{{ erros.data }}</div>{% endif %}
+
+    <label for="descricao">Descrição</label>
+    <input id="descricao" name="descricao" maxlength="300" value="{{ form.descricao or '' }}" placeholder="ex.: hemograma completo">
+    {% if erros.descricao %}<div class="erro-campo">{{ erros.descricao }}</div>{% endif %}
+
+    <label for="arquivo">Arquivo</label>
+    <input id="arquivo" name="arquivo" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+    <p class="muted">PDF, JPEG ou PNG, até 10 MB.</p>
+    {% if erros.arquivo %}<div class="erro-campo">{{ erros.arquivo }}</div>{% endif %}
+
+    <button type="submit">Enviar</button>
+    <a href="/prontuario?clinica_id={{ clinica_id }}&pet_id={{ pet.id }}">Cancelar</a>
+</form>
+{% endblock %}

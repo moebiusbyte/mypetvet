@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using TutorWeb.Areas.Documentos.Services;
 using TutorWeb.Areas.Pets.Services;
 using TutorWeb.Areas.Saude.Services;
 using TutorWeb.Core;
@@ -41,6 +42,7 @@ builder.Services.AddHttpClient<ClinicaWebClient>(http =>
 // Services das Areas (ADR-001).
 builder.Services.AddScoped<PetsService>();
 builder.Services.AddScoped<SaudeService>();
+builder.Services.AddScoped<DocumentosService>();
 
 var app = builder.Build();
 
@@ -72,7 +74,15 @@ app.MapAreaControllerRoute(
     pattern: "saude/{petId:guid}/{action=Index}/{id?}",
     defaults: new { controller = "Saude" });
 
-// API para a Clínica Web: GET /api/pets/{petId}/registros-saude (rota no próprio controller).
+// Area Documentos (ADR-006): /documentos/{petId}, /documentos/{petId}/novo, /documentos/{petId}/arquivo/{id}...
+app.MapAreaControllerRoute(
+    name: "documentos",
+    areaName: "Documentos",
+    pattern: "documentos/{petId:guid}/{action=Index}/{id?}",
+    defaults: new { controller = "Documentos" });
+
+// APIs para a Clínica Web (rotas nos próprios controllers):
+// GET /api/pets/{petId}/registros-saude, GET /api/pets/{petId}/documentos[/{id}/arquivo].
 app.MapControllers();
 
 app.MapControllerRoute(

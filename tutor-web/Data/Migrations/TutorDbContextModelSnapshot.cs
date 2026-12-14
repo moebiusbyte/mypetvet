@@ -23,6 +23,93 @@ namespace TutorWeb.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("TutorWeb.Areas.Documentos.Models.DocumentoArquivo", b =>
+                {
+                    b.Property<Guid>("DocumentoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("documento_id");
+
+                    b.Property<byte[]>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("conteudo");
+
+                    b.HasKey("DocumentoId");
+
+                    b.ToTable("documentos_arquivos", "tutor");
+                });
+
+            modelBuilder.Entity("TutorWeb.Areas.Documentos.Models.DocumentoTutor", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Compartilhado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("compartilhado");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateOnly>("Data")
+                        .HasColumnType("date")
+                        .HasColumnName("data");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("descricao");
+
+                    b.Property<string>("NomeArquivo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nome_arquivo");
+
+                    b.Property<Guid>("PetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pet_id");
+
+                    b.Property<DateTimeOffset?>("RemovidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removido_em");
+
+                    b.Property<int>("Tamanho")
+                        .HasColumnType("integer")
+                        .HasColumnName("tamanho");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("tipo");
+
+                    b.Property<Guid>("TutorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tutor_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PetId");
+
+                    b.ToTable("documentos", "tutor", t =>
+                        {
+                            t.HasCheckConstraint("ck_documentos_content_type", "content_type IN ('application/pdf', 'image/jpeg', 'image/png')");
+
+                            t.HasCheckConstraint("ck_documentos_tipo", "tipo IN ('exame', 'laudo', 'atestado', 'outro')");
+                        });
+                });
+
             modelBuilder.Entity("TutorWeb.Areas.Saude.Models.RegistroSaude", b =>
                 {
                     b.Property<Guid>("Id")
@@ -113,6 +200,15 @@ namespace TutorWeb.Data.Migrations
 
                             t.HasCheckConstraint("ck_registros_saude_tipo", "tipo IN ('vacina', 'vermifugo', 'medicamento')");
                         });
+                });
+
+            modelBuilder.Entity("TutorWeb.Areas.Documentos.Models.DocumentoArquivo", b =>
+                {
+                    b.HasOne("TutorWeb.Areas.Documentos.Models.DocumentoTutor", null)
+                        .WithOne()
+                        .HasForeignKey("TutorWeb.Areas.Documentos.Models.DocumentoArquivo", "DocumentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }
