@@ -20,6 +20,7 @@ def _do_env_local(chave: str) -> str | None:
 
 
 CADASTRO_ANIMAL_URL = os.getenv("CADASTRO_ANIMAL_URL", "http://localhost:5100/")
+TUTOR_WEB_URL = os.getenv("TUTOR_WEB_URL", "http://localhost:5200/")
 
 DB_URL = URL.create(
     "postgresql+psycopg",

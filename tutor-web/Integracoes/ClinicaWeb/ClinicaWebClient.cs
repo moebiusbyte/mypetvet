@@ -11,14 +11,20 @@ public record ClinicaResumo(Guid Id, string NomeFantasia, string Cidade, string 
 
 // Contrato de GET /api/pets/{id}/historico na Clínica Web (ADR-004).
 public record ItemReceitaHistorico(
-    string Medicamento, string Dose, string? Via, string Frequencia, string? Duracao, string? Observacoes);
+    Guid? CatalogoItemId, string Medicamento, string Dose, string? Via, string Frequencia, string? Duracao,
+    string? Observacoes);
+
+public record VacinaAplicadaHistorico(Guid CatalogoItemId, string Vacina, string? Lote, DateOnly? ProximaDose);
 
 public record ReceitaHistorico(DateTimeOffset EmitidaEm, int Versao, List<ItemReceitaHistorico> Itens);
 
 public record AtendimentoHistorico(
     Guid Id, DateOnly Data, Guid ClinicaId, string ClinicaNome, string VeterinarioNome, string VeterinarioCrmv,
     string Motivo, string? Anamnese, decimal? PesoKg, decimal? TemperaturaC, string? Diagnostico, string? Conduta,
-    int Versao, DateTimeOffset AtualizadoEm, ReceitaHistorico? Receita);
+    int Versao, DateTimeOffset AtualizadoEm, ReceitaHistorico? Receita, List<VacinaAplicadaHistorico> Vacinas);
+
+// Contrato de GET /api/catalogo na Clínica Web (ADR-005). Tipo: vacina | vermifugo | medicamento.
+public record ItemCatalogo(Guid Id, string Tipo, string Nome, string Situacao);
 
 public class ClinicaWebIndisponivelException(string mensagem) : Exception(mensagem);
 
@@ -34,6 +40,36 @@ public class ClinicaWebClient(HttpClient http)
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
             throw new ClinicaWebIndisponivelException("A lista de clínicas está indisponível no momento.");
+        }
+    }
+
+    // Catálogo único da plataforma (ADR-005): itens ativos de um tipo, para o combo.
+    public async Task<List<ItemCatalogo>> ListarCatalogoAsync(string tipo)
+    {
+        try
+        {
+            return await http.GetFromJsonAsync<List<ItemCatalogo>>(
+                $"api/catalogo?tipo={Uri.EscapeDataString(tipo)}&situacao=ativo") ?? [];
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            throw new ClinicaWebIndisponivelException("O catálogo de vacinas e medicamentos está indisponível no momento.");
+        }
+    }
+
+    // Um item do catálogo, para conferir antes de gravar. Null se não existir.
+    public async Task<ItemCatalogo?> ObterItemCatalogoAsync(Guid id)
+    {
+        try
+        {
+            using var resp = await http.GetAsync($"api/catalogo/{id}");
+            if (resp.StatusCode == HttpStatusCode.NotFound) return null;
+            resp.EnsureSuccessStatusCode();
+            return await resp.Content.ReadFromJsonAsync<ItemCatalogo>();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            throw new ClinicaWebIndisponivelException("O catálogo de vacinas e medicamentos está indisponível no momento.");
         }
     }
 

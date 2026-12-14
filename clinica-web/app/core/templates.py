@@ -5,6 +5,7 @@ Cada módulo registra o prefixo da sua pasta views/. Exemplo: "cadastro/consulta
 "core/base.html" (app/core/views/base.html).
 """
 
+from datetime import date
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -19,10 +20,22 @@ _loader = PrefixLoader({
     "veterinarios": FileSystemLoader(APP_DIR / "modulos" / "veterinarios" / "views"),
     "prontuario": FileSystemLoader(APP_DIR / "modulos" / "prontuario" / "views"),
     "receituario": FileSystemLoader(APP_DIR / "modulos" / "receituario" / "views"),
+    "catalogo": FileSystemLoader(APP_DIR / "modulos" / "catalogo" / "views"),
+    "vacinacao": FileSystemLoader(APP_DIR / "modulos" / "vacinacao" / "views"),
 })
 
 _env = Environment(loader=_loader, autoescape=select_autoescape())
 # Datas com hora vêm do banco em UTC; na tela, mostrar no fuso do computador.
 _env.filters["local"] = lambda dt: dt.astimezone() if dt is not None else None
+
+
+def _data_br(valor) -> str:
+    """date ou texto ISO ("2027-12-10", como fica nas versões em JSON) -> "10/12/2027"."""
+    if isinstance(valor, str):
+        valor = date.fromisoformat(valor)
+    return valor.strftime("%d/%m/%Y")
+
+
+_env.filters["data_br"] = _data_br
 
 templates = Jinja2Templates(env=_env)

@@ -1,0 +1,97 @@
+@model NovoRegistroViewModel
+@{
+    ViewData["Title"] = $"Registrar {Model.TipoRotulo.ToLowerInvariant()}";
+    var petId = Context.GetRouteValue("petId");
+}
+
+<h1>Registrar @Model.TipoRotulo.ToLowerInvariant() · @Model.PetNome</h1>
+
+<ul class="nav nav-tabs mb-3">
+    @foreach (var (chave, rotulo) in RegistroSaude.Tipos)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(chave == Model.Tipo ? "active" : "")" asp-action="Novo" asp-route-petId="@petId" asp-route-tipo="@chave">@rotulo</a>
+        </li>
+    }
+</ul>
+
+@if (Model.OrigemAtendimentoId is not null)
+{
+    <div class="alert alert-info py-2">Preenchido a partir da receita da clínica. Confira e ajuste antes de salvar.</div>
+}
+
+<form asp-action="Novo" asp-route-petId="@petId" method="post" class="col-md-6">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <input type="hidden" asp-for="Tipo" />
+    <input type="hidden" asp-for="OrigemAtendimentoId" />
+
+    <div class="mb-3">
+        <label asp-for="CatalogoItemId" class="form-label">@Model.TipoRotulo</label>
+        @if (Model.AvisoCatalogo is not null)
+        {
+            <div class="alert alert-warning py-2">@Model.AvisoCatalogo</div>
+        }
+        <select asp-for="CatalogoItemId" class="form-select"
+                asp-items="@(new SelectList(Model.Opcoes, nameof(ItemCatalogo.Id), nameof(ItemCatalogo.Nome)))">
+            <option value="">— escolha do catálogo —</option>
+        </select>
+        <span asp-validation-for="CatalogoItemId" class="text-danger"></span>
+        <div class="form-text">Não achou? O catálogo é mantido pelas clínicas: peça para cadastrarem o item.</div>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Data" class="form-label">@(Model.Tipo == "medicamento" ? "Início" : "Data da aplicação")</label>
+        <input asp-for="Data" class="form-control" />
+        <span asp-validation-for="Data" class="text-danger"></span>
+    </div>
+
+    @if (Model.Tipo == "vacina")
+    {
+        <div class="mb-3">
+            <label asp-for="Local" class="form-label"></label>
+            <input asp-for="Local" class="form-control" placeholder="ex.: campanha da prefeitura" />
+        </div>
+        <div class="mb-3">
+            <label asp-for="Lote" class="form-label"></label>
+            <input asp-for="Lote" class="form-control" />
+        </div>
+    }
+    @if (Model.Tipo != "vacina")
+    {
+        <div class="mb-3">
+            <label asp-for="Dose" class="form-label"></label>
+            <input asp-for="Dose" class="form-control" placeholder="ex.: 1 comprimido" />
+            <span asp-validation-for="Dose" class="text-danger"></span>
+        </div>
+    }
+    @if (Model.Tipo == "medicamento")
+    {
+        <div class="mb-3">
+            <label asp-for="Frequencia" class="form-label"></label>
+            <input asp-for="Frequencia" class="form-control" placeholder="ex.: 12/12h" />
+            <span asp-validation-for="Frequencia" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="DataFim" class="form-label"></label>
+            <input asp-for="DataFim" class="form-control" />
+            <div class="form-text">Deixe em branco se o medicamento é de uso contínuo.</div>
+            <span asp-validation-for="DataFim" class="text-danger"></span>
+        </div>
+    }
+    else
+    {
+        <div class="mb-3">
+            <label asp-for="ProximaDose" class="form-label"></label>
+            <input asp-for="ProximaDose" class="form-control" />
+            <div class="form-text">Só para consulta: o MVP não envia lembretes.</div>
+            <span asp-validation-for="ProximaDose" class="text-danger"></span>
+        </div>
+    }
+    <div class="mb-3">
+        <label asp-for="Observacoes" class="form-label"></label>
+        <textarea asp-for="Observacoes" class="form-control" rows="2"></textarea>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Salvar</button>
+    <a asp-action="Index" asp-route-petId="@petId" class="btn btn-link">Cancelar</a>
+</form>

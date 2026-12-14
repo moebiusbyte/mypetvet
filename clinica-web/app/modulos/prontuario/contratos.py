@@ -17,6 +17,7 @@ class _Base(BaseModel):
 
 
 class ItemReceita(_Base):
+    catalogo_item_id: uuid.UUID | None     # vazio nas receitas de antes do catálogo
     medicamento: str
     dose: str
     via: str | None
@@ -29,6 +30,13 @@ class Receita(_Base):
     emitida_em: datetime
     versao: int
     itens: list[ItemReceita]
+
+
+class VacinaAplicada(_Base):
+    catalogo_item_id: uuid.UUID
+    vacina: str
+    lote: str | None
+    proxima_dose: date | None
 
 
 class AtendimentoHistorico(_Base):
@@ -47,3 +55,4 @@ class AtendimentoHistorico(_Base):
     versao: int                 # maior que 1: o atendimento foi editado
     atualizado_em: datetime
     receita: Receita | None
+    vacinas: list[VacinaAplicada]   # ADR-005: vacinas aplicadas pela clínica neste atendimento

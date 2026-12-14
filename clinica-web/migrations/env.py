@@ -14,9 +14,11 @@ from app.core.config import SCHEMA
 from app.core.db import Base, engine
 
 # Importar os models de cada módulo para o autogenerate enxergá-los.
+import app.modulos.catalogo.models  # noqa: F401
 import app.modulos.clinicas.models  # noqa: F401
 import app.modulos.prontuario.models  # noqa: F401
 import app.modulos.receituario.models  # noqa: F401
+import app.modulos.vacinacao.models  # noqa: F401
 import app.modulos.veterinarios.models  # noqa: F401
 
 config = context.config
