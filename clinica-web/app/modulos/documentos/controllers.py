@@ -5,7 +5,7 @@ backend, que confere o acesso ao pet no Cadastro Animal antes de entregá-los.
 """
 
 from datetime import date
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
@@ -34,8 +34,18 @@ def download(conteudo: bytes, content_type: str, nome: str) -> Response:
     })
 
 
-def _voltar(clinica_id: str, pet_id) -> RedirectResponse:
-    return RedirectResponse(f"/prontuario?clinica_id={clinica_id}&pet_id={pet_id}", status_code=303)
+def _prontuario(clinica_id, pet_id, ancora: str = "", **extra) -> RedirectResponse:
+    """Volta ao prontuário do pet. Os IDs viram UUID antes de entrar na URL: nada do formulário
+    chega cru ao redirect, e um ID inválido responde 404."""
+    try:
+        query = {"clinica_id": str(UUID(str(clinica_id))), "pet_id": str(UUID(str(pet_id))), **extra}
+    except ValueError:
+        raise HTTPException(404, "Pet ou clínica não encontrados.")
+    return RedirectResponse("/prontuario?" + urlencode(query) + ancora, status_code=303)
+
+
+def _voltar(clinica_id, pet_id) -> RedirectResponse:
+    return _prontuario(clinica_id, pet_id)
 
 
 def _tela(request: Request, s: Session, clinica_id: str, pet, form: dict, erros: dict, status_code=200):
@@ -65,8 +75,7 @@ async def enviar(request: Request, s: Session = Depends(sessao)):
     campos = {k: v for k, v in form.items() if isinstance(v, str)}
     r = await services.enviar(s, clinica_id, pet_id, campos, nome, conteudo)
     if r.documento:
-        return RedirectResponse(f"/prontuario?clinica_id={clinica_id}&pet_id={pet_id}&documento=1#documentos",
-                                status_code=303)
+        return _prontuario(clinica_id, pet_id, "#documentos", documento=1)
     if r.erro:   # sem acesso ou Cadastro Animal fora: o prontuário mostra o motivo
         return _voltar(clinica_id, pet_id)
     acesso = await cadastro.consultar_pet(s, pet_id, clinica_id)
@@ -90,8 +99,7 @@ async def remover(documento_id: str, request: Request, s: Session = Depends(sess
         raise HTTPException(404, "Documento não encontrado.")
     if r.erro:
         raise HTTPException(403, r.erro)
-    return RedirectResponse(f"/prontuario?clinica_id={clinica_id}&pet_id={r.documento.pet_id}#documentos",
-                            status_code=303)
+    return _prontuario(clinica_id, r.documento.pet_id, "#documentos")
 
 
 @router.get("/tutor/{pet_id}/{documento_id}")
