@@ -42,6 +42,7 @@ async def pet(request: Request, clinica_id: str = "", pet_id: str = "", document
     if pet_id:
         acesso = await services.pet_para_atender(s, clinica_id, pet_id)
         contexto["erro"] = acesso.erro
+        contexto["sem_acesso"] = acesso.sem_acesso   # ADR-007: oferece "Pedir acesso ao tutor"
         if acesso.pet:
             atendimentos = services.historico(s, acesso.pet.id)
             contexto.update(

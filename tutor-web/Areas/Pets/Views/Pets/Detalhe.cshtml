@@ -25,6 +25,7 @@
 <p>
     <a class="btn btn-outline-primary btn-sm" asp-area="Saude" asp-controller="Saude" asp-action="Index" asp-route-petId="@Model.Id" id="link-saude">Saúde: vacinas, vermífugos e medicamentos</a>
     <a class="btn btn-outline-primary btn-sm" asp-area="Documentos" asp-controller="Documentos" asp-action="Index" asp-route-petId="@Model.Id" id="link-documentos">Exames e documentos</a>
+    <a class="btn btn-outline-primary btn-sm" asp-area="Acesso" asp-controller="Acesso" asp-action="Index" asp-route-petId="@Model.Id" id="link-acesso">Clínicas com acesso@(ViewData["PedidosPendentes"] is int n && n > 0 ? $" ({n} pedido{(n > 1 ? "s" : "")})" : "")</a>
 </p>
 
 <h2 class="h4 mt-4">Histórico clínico</h2>

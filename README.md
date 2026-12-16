@@ -7,8 +7,8 @@ A veterinary management platform designed to streamline clinical operations, cen
 | Pasta | O que é | Tecnologia | Porta local |
 | --- | --- | --- | --- |
 | `cadastro-animal/` | Serviço dono do cadastro canônico do pet, dos tutores, da tutela e das autorizações de acesso | C# · ASP.NET Core API · EF Core | 5100 |
-| `tutor-web/` | MyPetVet Tutor: pets, saúde (vacinas, vermífugos e medicamentos) e exames e documentos | C# · ASP.NET Core MVC com Areas · EF Core | 5200 |
-| `clinica-web/` | MyPetVet Clínica: cadastro de clínicas e veterinários, catálogo de vacinas e medicamentos, prontuário, receituário, vacinas aplicadas e documentos enviados pela clínica | Python · FastAPI + Jinja2 · SQLAlchemy + Alembic | 5300 |
+| `tutor-web/` | MyPetVet Tutor: pets, clínicas com acesso e pedidos de acesso, saúde (vacinas, vermífugos e medicamentos) e exames e documentos | C# · ASP.NET Core MVC com Areas · EF Core | 5200 |
+| `clinica-web/` | MyPetVet Clínica: cadastro de clínicas e veterinários, catálogo de vacinas e medicamentos, prontuário, receituário, vacinas aplicadas, documentos enviados pela clínica e pedidos de acesso aos tutores | Python · FastAPI + Jinja2 · SQLAlchemy + Alembic | 5300 |
 
 Decisões de arquitetura (registradas no Notion do projeto):
 
@@ -18,14 +18,15 @@ Decisões de arquitetura (registradas no Notion do projeto):
 - **ADR-004:** prontuário e receituário são módulos da Clínica Web; o Tutor lê o histórico pela API dela. Cada clínica cadastra seus veterinários, e o atendimento é assinado por um deles. A receita sempre nasce dentro de um atendimento. Um registro salvo pode ser editado, e a versão anterior fica guardada.
 - **ADR-005:** vacinas e medicamentos ficam nos dois produtos, cada um com os seus. A clínica registra as vacinas que aplicou, dentro do atendimento. O tutor registra o que fez fora (Area Saude do Tutor, primeiras tabelas do schema `tutor`). Os dois lados veem tudo. Um catálogo único da plataforma, na Clínica Web e mantido pelas clínicas, é obrigatório em todos os formulários, inclusive na receita. Na receita, o tutor pode clicar em "Adicionar aos meus medicamentos". Não há lembretes no MVP.
 - **ADR-006:** exames e documentos ficam nos dois produtos, cada um com os seus: o tutor envia na Area Documentos do Tutor, e a clínica envia na página do pet no prontuário. Cada documento é um arquivo com tipo (exame, laudo, atestado ou outro), data e descrição, sem valores estruturados. Os arquivos ficam no próprio PostgreSQL, no schema de quem enviou. A clínica autorizada só vê os documentos que o tutor marcar como compartilhados.
+- **ADR-007:** a clínica pede acesso ao pet e o tutor vigente aprova ou recusa; o tutor também autoriza e revoga direto, na página **Clínicas com acesso** do Tutor. A autorização pode ter prazo (7, 30 ou 90 dias), e vencido o prazo o acesso cai sozinho. Pedidos e autorizações ficam no Cadastro Animal. A troca de tutor ficou fora do MVP (backlog).
 
 ### Como as aplicações conversam
 
 ```mermaid
 flowchart LR
-  TW["Tutor Web :5200"] -->|"cria, lista e consulta pets"| CA["Cadastro Animal :5100"]
+  TW["Tutor Web :5200"] -->|"cria, lista e consulta pets; autoriza, revoga e responde pedidos de acesso"| CA["Cadastro Animal :5100"]
   TW -->|"lista clínicas, lê histórico clínico, catálogo e documentos das clínicas"| CW["Clínica Web :5300"]
-  CW -->|"busca microchip, cadastra tutor e pet, confere acesso ao pet"| CA
+  CW -->|"busca microchip, cadastra tutor e pet, confere acesso, pede acesso"| CA
   CA -->|"valida clínica"| CW
   CW -->|"lê registros de saúde e documentos compartilhados do tutor"| TW
   CA --> PG[("PostgreSQL · cadastro_animal")]
@@ -49,8 +50,12 @@ flowchart LR
 | Tutor → Clínica Web | `GET /api/pets/{id}/historico` | Histórico clínico do pet (atendimentos e receitas), na página do pet |
 | Clínica Web → Cadastro Animal | `GET /pets/{id}` | Consultar um pet (só com autorização). Também confere o acesso antes de abrir o prontuário e, com a identidade do tutor, antes de entregar o histórico ao Tutor |
 | Cadastro Animal → Clínica Web | `GET /api/clinicas/{id}` | Conferir que a clínica existe e está ativa |
+| Tutor → Cadastro Animal | `GET /pets/{id}/autorizacoes`, `POST /pets/{id}/autorizacoes`, `POST /pets/{id}/autorizacoes/{aut}/revogar` | Ver, autorizar (ou renovar) e revogar as clínicas com acesso (ADR-007) |
+| Tutor → Cadastro Animal | `GET /pets/{id}/pedidos`, `GET /pedidos?situacao=pendente`, `POST /pets/{id}/pedidos/{ped}/aprovar`, `.../recusar` | Ver e responder os pedidos de acesso; aviso de pedidos na lista de pets |
+| Tutor → Clínica Web | `GET /api/clinicas` | Nomes das clínicas, inclusive inativas, na página Clínicas com acesso |
+| Clínica Web → Cadastro Animal | `POST /pets/{id}/pedidos`, `GET /pedidos`, `POST /pets/{id}/pedidos/{ped}/cancelar` | Pedir acesso ao tutor, acompanhar e cancelar os próprios pedidos |
 
-Todas as chamadas têm timeout de 5 segundos. Se a Clínica Web estiver fora do ar, o Tutor ainda cadastra pets, mas não consegue autorizar clínicas naquele momento; e as clínicas não conseguem cadastrar pets nem tutores, porque o Cadastro Animal não tem como confirmar a clínica. A página do pet no Tutor continua abrindo, com um aviso no lugar do histórico clínico. Se o Cadastro Animal estiver fora, a clínica não abre prontuários, porque não tem como confirmar o acesso ao pet. Com a Clínica Web fora, a página Saúde do Tutor mostra só os registros do tutor, com um aviso, e não é possível registrar nada novo, porque o catálogo fica na Clínica Web. Com o Tutor fora, o prontuário abre normalmente, com um aviso no lugar dos registros do tutor e dos documentos compartilhados por ele. Com a Clínica Web fora, a página Documentos do Tutor mostra os documentos do tutor, com um aviso no lugar dos documentos das clínicas. Os arquivos são sempre baixados pelo backend de quem os guarda, que confere o acesso ao pet antes de entregá-los.
+Todas as chamadas têm timeout de 5 segundos. Se a Clínica Web estiver fora do ar, o Tutor ainda cadastra pets, mas não consegue autorizar clínicas naquele momento; e as clínicas não conseguem cadastrar pets nem tutores, porque o Cadastro Animal não tem como confirmar a clínica. A página do pet no Tutor continua abrindo, com um aviso no lugar do histórico clínico. Se o Cadastro Animal estiver fora, a clínica não abre prontuários, porque não tem como confirmar o acesso ao pet. Com a Clínica Web fora, a página Saúde do Tutor mostra só os registros do tutor, com um aviso, e não é possível registrar nada novo, porque o catálogo fica na Clínica Web. Com o Tutor fora, o prontuário abre normalmente, com um aviso no lugar dos registros do tutor e dos documentos compartilhados por ele. Com a Clínica Web fora, a página Documentos do Tutor mostra os documentos do tutor, com um aviso no lugar dos documentos das clínicas. Os arquivos são sempre baixados pelo backend de quem os guarda, que confere o acesso ao pet antes de entregá-los. Com a Clínica Web fora, a página Clínicas com acesso do Tutor abre com os nomes das clínicas como ID e sem poder autorizar uma clínica nova; aprovar um pedido também falha, porque o Cadastro Animal confere se a clínica está ativa. Com o Cadastro Animal fora, nem o tutor gerencia o acesso nem a clínica pede.
 
 ## Rodar localmente
 
@@ -97,7 +102,7 @@ dotnet run --launch-profile http
 
 ### Pet cadastrado pela clínica (tutor que não usa o app)
 
-2. Em **Cadastrar pet** na Clínica Web, escolha **Clínica Centro** em "Agindo como" e informe um microchip, por exemplo `985112000009999`. Se esse microchip já existir, a tela avisa e mostra o ID: peça ao tutor para autorizar a clínica em vez de cadastrar de novo.
+2. Em **Cadastrar pet** na Clínica Web, escolha **Clínica Centro** em "Agindo como" e informe um microchip, por exemplo `985112000009999`. Se esse microchip já existir, a tela avisa, mostra o ID e oferece **Pedir acesso ao tutor**, em vez de cadastrar de novo.
 3. Preencha o tutor (CPF de teste `111.444.777-35`, nome e telefone) e o pet. Ao cadastrar, a Clínica Centro já vê o pet, porque recebeu acesso automático.
 4. Cadastre outro pet com o **mesmo CPF**: o tutor existente é reutilizado, sem precisar repetir nome e contato.
 5. Consulte o pet como **Clínica Norte**: **acesso negado**.
@@ -132,10 +137,18 @@ dotnet run --launch-profile http
 22. Volte ao prontuário: em **Compartilhados pelo tutor** aparece só o documento marcado. No Tutor, clique em **Compartilhar** no outro: ele passa a aparecer para a clínica. **Parar de compartilhar** tira ele de novo.
 23. **Remover**, no Tutor ou na clínica autora, tira o documento das listas. O documento e o arquivo continuam guardados como removidos.
 
+### Vínculo e autorização (troca de clínica)
+
+24. No prontuário da Clínica Web, como **Clínica Norte**, abra um pet sem acesso: além de **acesso negado**, aparece **Pedir acesso ao tutor**. Clique: o pedido aparece em **Pedidos de acesso** como "Aguardando o tutor". Pedir de novo não duplica.
+25. No Tutor, **Meus pets** avisa do pedido. Abra o pet e clique em **Clínicas com acesso**: aprove o pedido da Clínica Norte com prazo de **7 dias**. A Clínica Norte passa a abrir o prontuário e vê o histórico consolidado, inclusive os atendimentos e documentos da Clínica Centro.
+26. Troca de clínica: na mesma página, clique em **Revogar** na Clínica Centro. Ela volta a ter **acesso negado**, e os registros que ela fez continuam no histórico, visíveis para o tutor e para a Clínica Norte.
+27. **Autorizar uma clínica** de novo (por exemplo para mudar o prazo) substitui a autorização anterior, que fica no **Histórico** como "Renovada". Uma autorização vencida também aparece no histórico, como "Vencida".
+28. Peça acesso de novo como Clínica Centro e **Recuse** no Tutor; ou **Cancele** o pedido na Clínica Web, em **Pedidos de acesso**. As duas respostas ficam no histórico.
+
 ### Outros
 
-24. Em **Clínicas**, desative a Clínica Norte: ela some do combo do Tutor e do "Agindo como", mas continua cadastrada e pode ser reativada.
-25. `docker compose down` e `docker compose up -d` recriam o container do PostgreSQL mantendo o volume: os dados continuam lá.
+29. Em **Clínicas**, desative a Clínica Norte: ela some do combo do Tutor e do "Agindo como", mas continua cadastrada e pode ser reativada.
+30. `docker compose down` e `docker compose up -d` recriam o container do PostgreSQL mantendo o volume: os dados continuam lá.
 
 > **Identidade de teste.** No Tutor você escolhe "como qual tutor" agir (guardado num cookie), e na Clínica "como qual clínica". O cadastro de clínicas não exige login. O Cadastro Animal confia nos cabeçalhos `X-Ator-Tipo` e `X-Ator-Id`, que qualquer um pode forjar, e a lista `/demo/tutores` só existe em Development. Não use com dados reais antes de existir autenticação.
 
@@ -182,6 +195,17 @@ dotnet run --launch-profile http
 - Documento do tutor: nasce **não compartilhado**, a não ser que o tutor marque a opção. A clínica autorizada só vê e baixa os compartilhados. Só quem enviou muda o compartilhamento ou remove.
 - Remover não apaga: o documento e o arquivo ficam guardados e somem das listas e dos downloads.
 
+### Vínculo e autorização
+
+- Só o tutor vigente autoriza, revoga e responde pedidos. A clínica que cadastrou o pet (ADR-003) pode ser revogada como qualquer outra.
+- Autorização vigente: não revogada e dentro do prazo. O Cadastro Animal confere isso em toda consulta, então o acesso cai sozinho no vencimento. Prazos: sem prazo, 7, 30 ou 90 dias.
+- Autorizar de novo uma clínica encerra a autorização anterior (como "renovada", ou "vencida" na data do vencimento) e cria outra. Uma autorização não encerrada por clínica e pet, garantido pelo banco.
+- Pedido de acesso: só clínica ativa pede, pelo ID do pet (o mesmo que a busca por microchip mostra). Um pedido pendente por clínica e pet (garantido pelo banco); pedir de novo devolve o mesmo. Clínica que já tem acesso não pede.
+- O tutor aprova (escolhendo o prazo) ou recusa; a clínica cancela o próprio pedido enquanto estiver pendente. Autorizar uma clínica que tem pedido pendente também aprova o pedido.
+- Nada é apagado: revogar preenche a data e quem revogou; o pedido guarda a situação, a data da resposta e quem respondeu. Cada concessão, revogação, vencimento e pedido fica com data, para a engenharia de dados.
+- Clínica inativa não pede nem recebe autorização. Sem notificações no MVP: o tutor vê os pedidos na lista de pets e na página do pet.
+- Ao perder o acesso, a clínica não abre mais o prontuário nem baixa documentos do pet; os registros que ela fez continuam no histórico consolidado.
+
 ## Onde mexer
 
 | O quê | Arquivo |
@@ -198,6 +222,8 @@ dotnet run --launch-profile http
 | Tutor · formulário de envio de documento | `tutor-web/Areas/Documentos/Views/Documentos/Novo.cshtml` |
 | Tutor · regras de documentos (arquivo, compartilhamento, downloads) | `tutor-web/Areas/Documentos/Services/DocumentosService.cs` |
 | Tutor · tabelas `documentos` e `documentos_arquivos` | `tutor-web/Areas/Documentos/Models/DocumentoTutor.cs` e `tutor-web/Data/TutorDbContext.cs` |
+| Tutor · clínicas com acesso e pedidos (tela) | `tutor-web/Areas/Acesso/Views/Acesso/Index.cshtml` |
+| Tutor · montagem da tela de acesso e aviso de pedidos | `tutor-web/Areas/Acesso/Services/AcessoService.cs` |
 | Tutor · layout e menu | `tutor-web/Views/Shared/_Layout.cshtml` |
 | Clínica · cadastrar pet (microchip, tutor e pet) | `clinica-web/app/modulos/cadastro/views/novo.html` |
 | Clínica · regras do cadastro de pet | `clinica-web/app/modulos/cadastro/services.py` |
@@ -219,7 +245,10 @@ dotnet run --launch-profile http
 | Clínica · itens da receita (campos e tabela) | `clinica-web/app/modulos/receituario/views/_macros.html` |
 | Clínica · regras da receita | `clinica-web/app/modulos/receituario/services.py` |
 | Clínica · contrato JSON do histórico para o Tutor | `clinica-web/app/modulos/prontuario/contratos.py` |
+| Clínica · pedidos de acesso (tela, botão Pedir acesso e regras) | `clinica-web/app/modulos/acesso/` |
 | Clínica · layout, menu e estilos | `clinica-web/app/core/views/base.html` |
 | Cadastro Animal · regras de tutor (CPF, reutilização) | `cadastro-animal/Modulos/Tutores/Services/TutorService.cs` |
 | Cadastro Animal · regras de pet (tutor x clínica, acesso automático) | `cadastro-animal/Modulos/Pets/Services/PetService.cs` |
+| Cadastro Animal · autorizações, prazos e pedidos de acesso | `cadastro-animal/Modulos/Acesso/Services/AcessoService.cs` e `Controllers/AcessoController.cs` |
+| Cadastro Animal · tabelas `autorizacoes_acesso` e `pedidos_acesso` | `cadastro-animal/Modulos/Acesso/Models/` e `cadastro-animal/Data/CadastroAnimalDbContext.cs` |
 | Endereços entre as aplicações | `appsettings.json` de cada projeto C# e `clinica-web/app/core/config.py` |

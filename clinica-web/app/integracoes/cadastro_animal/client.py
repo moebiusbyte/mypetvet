@@ -109,3 +109,36 @@ async def cadastrar_pet(dados: dict, clinica_id: str) -> dict:
     if resp.is_error:
         raise DadosRecusados(_detalhe(resp) or f"Cadastro do pet recusado ({resp.status_code}).")
     return resp.json()
+
+
+# ---------- pedidos de acesso (ADR-007) ----------
+
+class AcessoJaConcedido(Exception):
+    """A clínica já tem autorização vigente para este pet."""
+
+
+async def pedir_acesso(pet_id: UUID, clinica_id: str) -> tuple[dict, bool]:
+    """Pede acesso ao tutor. Devolve (pedido, criado); criado=False se já havia um pendente."""
+    resp = await _chamar("POST", f"pets/{pet_id}/pedidos", clinica_id)
+    if resp.status_code == 409:
+        raise AcessoJaConcedido()
+    if resp.status_code == 404:
+        raise PetNaoEncontrado()
+    if resp.is_error:
+        raise DadosRecusados(_detalhe(resp) or f"Pedido recusado ({resp.status_code}).")
+    return resp.json(), resp.status_code == 201
+
+
+async def pedidos_da_clinica(clinica_id: str) -> list[dict]:
+    resp = await _chamar("GET", "pedidos", clinica_id)
+    if resp.is_error:
+        raise DadosRecusados(_detalhe(resp) or f"Lista recusada ({resp.status_code}).")
+    return resp.json()
+
+
+async def cancelar_pedido(pet_id: UUID, pedido_id: UUID, clinica_id: str) -> None:
+    resp = await _chamar("POST", f"pets/{pet_id}/pedidos/{pedido_id}/cancelar", clinica_id)
+    if resp.status_code == 404:
+        raise PetNaoEncontrado()
+    if resp.is_error:
+        raise DadosRecusados(_detalhe(resp) or f"Cancelamento recusado ({resp.status_code}).")

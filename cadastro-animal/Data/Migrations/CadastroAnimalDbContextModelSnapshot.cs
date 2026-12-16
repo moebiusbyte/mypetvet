@@ -46,6 +46,10 @@ namespace CadastroAnimal.Data.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("concedida_por");
 
+                    b.Property<DateTimeOffset?>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_em");
+
                     b.Property<Guid>("PetId")
                         .HasColumnType("uuid")
                         .HasColumnName("pet_id");
@@ -54,13 +58,73 @@ namespace CadastroAnimal.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revogada_em");
 
+                    b.Property<string>("RevogadaPor")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("revogada_por");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PetId", "ClinicaId")
                         .IsUnique()
                         .HasFilter("revogada_em IS NULL");
 
-                    b.ToTable("autorizacoes_acesso", "cadastro_animal");
+                    b.ToTable("autorizacoes_acesso", "cadastro_animal", t =>
+                        {
+                            t.HasCheckConstraint("ck_autorizacoes_revogacao", "(revogada_em IS NULL) = (revogada_por IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("CadastroAnimal.Modulos.Acesso.Models.PedidoAcesso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ClinicaId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<DateTimeOffset>("PedidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pedido_em");
+
+                    b.Property<Guid>("PetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pet_id");
+
+                    b.Property<DateTimeOffset?>("RespondidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("respondido_em");
+
+                    b.Property<string>("RespondidoPor")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("respondido_por");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("situacao");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClinicaId");
+
+                    b.HasIndex("PetId", "ClinicaId")
+                        .IsUnique()
+                        .HasFilter("situacao = 'pendente'");
+
+                    b.ToTable("pedidos_acesso", "cadastro_animal", t =>
+                        {
+                            t.HasCheckConstraint("ck_pedidos_acesso_resposta", "(situacao = 'pendente') = (respondido_em IS NULL)");
+
+                            t.HasCheckConstraint("ck_pedidos_acesso_situacao", "situacao IN ('pendente', 'aprovado', 'recusado', 'cancelado')");
+                        });
                 });
 
             modelBuilder.Entity("CadastroAnimal.Modulos.Pets.Models.Pet", b =>
@@ -217,6 +281,15 @@ namespace CadastroAnimal.Data.Migrations
                         .WithMany()
                         .HasForeignKey("PetId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CadastroAnimal.Modulos.Acesso.Models.PedidoAcesso", b =>
+                {
+                    b.HasOne("CadastroAnimal.Modulos.Pets.Models.Pet", null)
+                        .WithMany()
+                        .HasForeignKey("PetId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

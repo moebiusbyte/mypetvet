@@ -16,7 +16,9 @@
     <button type="submit">Abrir prontuário</button>
 </form>
 
-{% if erro %}<div class="aviso erro" id="prontuario-erro">{{ erro }}</div>{% endif %}
+{% if erro %}<div class="aviso erro" id="prontuario-erro">{{ erro }}
+{% if sem_acesso %}{% set pedir_pet_id = pet_id %}<br>{% include "acesso/botao_pedir.html" %}{% endif %}
+</div>{% endif %}
 
 {% if pet %}
 <h2 id="pet-nome">{{ pet.nome }} <span class="muted">· {{ pet.especie }}{% if pet.raca %} · {{ pet.raca }}{% endif %}</span></h2>

@@ -36,7 +36,8 @@
 {% if pet_existente %}
 <div class="aviso erro" id="pet-existente">
     Este pet já está cadastrado no MyPetVet (ID <code>{{ pet_existente }}</code>).
-    Não cadastre de novo: peça ao tutor para autorizar esta clínica no app.
+    Não cadastre de novo: peça acesso ao tutor. Ele aprova no MyPetVet Tutor.
+    {% set pedir_pet_id = pet_existente %}<br>{% include "acesso/botao_pedir.html" %}
 </div>
 {% endif %}
 

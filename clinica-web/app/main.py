@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 
+from app.modulos.acesso.controllers import router as acesso_router
 from app.modulos.cadastro.controllers import router as cadastro_router
 from app.modulos.catalogo.controllers import api as catalogo_api
 from app.modulos.catalogo.controllers import router as catalogo_router
@@ -28,6 +29,7 @@ app.include_router(catalogo_router)
 app.include_router(catalogo_api)
 app.include_router(documentos_router)
 app.include_router(documentos_api)
+app.include_router(acesso_router)
 
 
 @app.get("/", include_in_schema=False)

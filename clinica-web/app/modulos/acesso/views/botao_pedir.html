@@ -1,0 +1,6 @@
+{# Botão "Pedir acesso ao tutor" (ADR-007). Precisa de clinica_id e pedir_pet_id no contexto. #}
+<form method="post" action="/acesso/pedidos" class="form-pedir-acesso" style="display:inline">
+    <input type="hidden" name="clinica_id" value="{{ clinica_id }}">
+    <input type="hidden" name="pet_id" value="{{ pedir_pet_id }}">
+    <button type="submit" id="pedir-acesso">Pedir acesso ao tutor</button>
+</form>
