@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using TutorWeb.Areas.Acesso.Services;
 using TutorWeb.Areas.Documentos.Services;
 using TutorWeb.Areas.Pets.Services;
 using TutorWeb.Areas.Saude.Services;
@@ -43,6 +44,7 @@ builder.Services.AddHttpClient<ClinicaWebClient>(http =>
 builder.Services.AddScoped<PetsService>();
 builder.Services.AddScoped<SaudeService>();
 builder.Services.AddScoped<DocumentosService>();
+builder.Services.AddScoped<AcessoService>();
 
 var app = builder.Build();
 
@@ -80,6 +82,13 @@ app.MapAreaControllerRoute(
     areaName: "Documentos",
     pattern: "documentos/{petId:guid}/{action=Index}/{id?}",
     defaults: new { controller = "Documentos" });
+
+// Area Acesso (ADR-007): /acesso/{petId}, e os POSTs /acesso/{petId}/autorizar, /revogar/{id}, /aprovar/{id}, /recusar/{id}
+app.MapAreaControllerRoute(
+    name: "acesso",
+    areaName: "Acesso",
+    pattern: "acesso/{petId:guid}/{action=Index}/{id?}",
+    defaults: new { controller = "Acesso" });
 
 // APIs para a Clínica Web (rotas nos próprios controllers):
 // GET /api/pets/{petId}/registros-saude, GET /api/pets/{petId}/documentos[/{id}/arquivo].

@@ -18,6 +18,7 @@ INDISPONIVEL = "O Cadastro Animal está indisponível. Tente novamente em instan
 class ResultadoConsulta:
     pet: Pet | None = None
     erro: str | None = None
+    sem_acesso: bool = False   # o pet existe, mas o tutor não autorizou: a tela oferece "Pedir acesso" (ADR-007)
 
 
 @dataclass
@@ -59,7 +60,8 @@ async def consultar_pet(s: Session, pet_id_texto: str, clinica_id: str) -> Resul
     try:
         dados = await client.consultar_pet(pet_id, str(clinica.id))
     except client.AcessoNegado:
-        return ResultadoConsulta(erro="Acesso negado: o tutor não autorizou esta clínica.")
+        return ResultadoConsulta(erro="Acesso negado: o tutor não autorizou esta clínica, ou a autorização venceu ou foi revogada.",
+                                 sem_acesso=True)
     except client.PetNaoEncontrado:
         return ResultadoConsulta(erro="Nenhum pet com esse ID.")
     except client.CadastroAnimalIndisponivel:

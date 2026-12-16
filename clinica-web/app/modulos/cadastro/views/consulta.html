@@ -23,7 +23,9 @@
 </form>
 
 {% if resultado and resultado.erro %}
-<div class="aviso erro" id="resultado-erro">{{ resultado.erro }}</div>
+<div class="aviso erro" id="resultado-erro">{{ resultado.erro }}
+{% if resultado.sem_acesso %}{% set pedir_pet_id = pet_id %}<br>{% include "acesso/botao_pedir.html" %}{% endif %}
+</div>
 {% elif resultado and resultado.pet %}
 {% set p = resultado.pet %}
 {% if novo == "tutor-novo" %}<div class="aviso ok" id="aviso-novo">Pet cadastrado, com um tutor novo. Esta clínica já tem acesso.</div>

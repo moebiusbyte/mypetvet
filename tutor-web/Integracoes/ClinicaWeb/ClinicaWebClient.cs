@@ -51,6 +51,19 @@ public class ClinicaWebClient(HttpClient http)
         }
     }
 
+    // Todas as clínicas, inclusive inativas: nomes na lista de autorizações (ADR-007).
+    public async Task<List<ClinicaResumo>> ListarTodasAsync()
+    {
+        try
+        {
+            return await http.GetFromJsonAsync<List<ClinicaResumo>>("api/clinicas") ?? [];
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            throw new ClinicaWebIndisponivelException("A lista de clínicas está indisponível no momento.");
+        }
+    }
+
     // Catálogo único da plataforma (ADR-005): itens ativos de um tipo, para o combo.
     public async Task<List<ItemCatalogo>> ListarCatalogoAsync(string tipo)
     {

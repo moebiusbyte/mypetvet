@@ -17,6 +17,8 @@ Plataforma veterinária com três aplicações independentes, cada uma com o seu
 - **ADR-003:** a clínica pode cadastrar pet e tutor; ganha acesso automático ao pet; confere o microchip antes.
 - **ADR-004:** prontuário e receituário na Clínica Web. Atendimento assinado por veterinário ativo da clínica; receita nasce dentro do atendimento; edição guarda a versão anterior e recusa edição concorrente.
 - **ADR-005:** vacinas e medicamentos nos dois produtos. Catálogo único da plataforma na Clínica Web, obrigatório em todos os formulários (só itens ativos do tipo certo); cada registro guarda o nome do item como era no momento. Sem lembretes no MVP.
+- **ADR-006:** exames e documentos nos dois produtos, cada um com os seus. Arquivo PDF/JPEG/PNG até 10 MB, tipo conferido pelos bytes, guardado em `bytea` numa tabela separada. Download só pelo backend de quem guarda, como anexo e com `nosniff`. A clínica só vê documentos do tutor marcados como compartilhados.
+- **ADR-007:** a clínica pede acesso e o tutor vigente aprova ou recusa; o tutor também autoriza e revoga direto. Autorização com prazo opcional (7, 30 ou 90 dias), conferido em toda consulta. Autorizações e pedidos ficam no Cadastro Animal e nunca são apagados (revogar, recusar e cancelar só preenchem datas). Troca de tutor fora do MVP.
 
 ## Regras que não podem quebrar
 

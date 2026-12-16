@@ -14,6 +14,16 @@ public record PetResponse(
 
 public record TutorResumo(Guid Id, string Nome);
 
+// ADR-007. Situacao da autorização: vigente, vencida, revogada ou renovada.
+public record Autorizacao(
+    Guid Id, Guid PetId, string ClinicaId, string ConcedidaPor, DateTimeOffset ConcedidaEm,
+    DateTimeOffset? ExpiraEm, DateTimeOffset? RevogadaEm, string? RevogadaPor, string Situacao);
+
+// Situacao do pedido: pendente, aprovado, recusado ou cancelado.
+public record PedidoAcesso(
+    Guid Id, Guid PetId, string ClinicaId, DateTimeOffset PedidoEm, string Situacao,
+    DateTimeOffset? RespondidoEm, string? RespondidoPor);
+
 // Erro que a tela consegue mostrar (validação, conflito, serviço fora do ar).
 public class CadastroAnimalException(string mensagem) : Exception(mensagem);
 
@@ -80,6 +90,67 @@ public class CadastroAnimalClient(HttpClient http)
             throw new CadastroAnimalException($"O Cadastro Animal respondeu {(int)resp.StatusCode}.");
         return true;
     }
+
+    // ---------- autorizações e pedidos de acesso (ADR-007) ----------
+
+    public Task<List<Autorizacao>> AutorizacoesAsync(Guid petId, Guid tutorId) =>
+        LerAsync<List<Autorizacao>>($"pets/{petId}/autorizacoes", tutorId);
+
+    public Task<List<PedidoAcesso>> PedidosDoPetAsync(Guid petId, Guid tutorId) =>
+        LerAsync<List<PedidoAcesso>>($"pets/{petId}/pedidos", tutorId);
+
+    // Pedidos pendentes de todos os pets do tutor (aviso na lista de pets).
+    public Task<List<PedidoAcesso>> PedidosPendentesAsync(Guid tutorId) =>
+        LerAsync<List<PedidoAcesso>>("pedidos?situacao=pendente", tutorId);
+
+    public Task AutorizarAsync(Guid petId, string clinicaId, int? prazoDias, Guid tutorId) =>
+        AgirAsync($"pets/{petId}/autorizacoes", new { clinicaId, prazoDias }, tutorId);
+
+    public Task RevogarAsync(Guid petId, Guid autorizacaoId, Guid tutorId) =>
+        AgirAsync($"pets/{petId}/autorizacoes/{autorizacaoId}/revogar", null, tutorId);
+
+    public Task AprovarAsync(Guid petId, Guid pedidoId, int? prazoDias, Guid tutorId) =>
+        AgirAsync($"pets/{petId}/pedidos/{pedidoId}/aprovar", new { prazoDias }, tutorId);
+
+    public Task RecusarAsync(Guid petId, Guid pedidoId, Guid tutorId) =>
+        AgirAsync($"pets/{petId}/pedidos/{pedidoId}/recusar", null, tutorId);
+
+    private async Task<T> LerAsync<T>(string caminho, Guid tutorId)
+    {
+        using var msg = new HttpRequestMessage(HttpMethod.Get, caminho);
+        var resp = await EnviarAsync(msg, tutorId);
+        if (!resp.IsSuccessStatusCode)
+            throw new CadastroAnimalException(await DetalheAsync(resp));
+        return (await resp.Content.ReadFromJsonAsync<T>())!;
+    }
+
+    // Ações do tutor: o Cadastro Animal explica a recusa no "detail" (pedido já respondido,
+    // clínica desativada, prazo inválido...), e a tela mostra essa mensagem.
+    private async Task AgirAsync(string caminho, object? corpo, Guid tutorId)
+    {
+        using var msg = new HttpRequestMessage(HttpMethod.Post, caminho)
+        {
+            Content = corpo is null ? null : JsonContent.Create(corpo),
+        };
+        var resp = await EnviarAsync(msg, tutorId);
+        if (!resp.IsSuccessStatusCode)
+            throw new CadastroAnimalException(await DetalheAsync(resp));
+    }
+
+    private static async Task<string> DetalheAsync(HttpResponseMessage resp)
+    {
+        if (resp.StatusCode == HttpStatusCode.ServiceUnavailable)
+            return "Não foi possível validar a clínica agora. Tente novamente em instantes.";
+        try
+        {
+            var problema = await resp.Content.ReadFromJsonAsync<Problema>();
+            if (!string.IsNullOrWhiteSpace(problema?.Detail)) return problema.Detail;
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException) { }
+        return $"O Cadastro Animal respondeu {(int)resp.StatusCode}.";
+    }
+
+    private record Problema(string? Detail);
 
     private Task<HttpResponseMessage> EnviarAsync(HttpRequestMessage msg, Guid tutorId) =>
         EnviarAsync(msg, "tutor", tutorId.ToString());

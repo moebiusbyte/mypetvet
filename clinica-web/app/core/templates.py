@@ -23,6 +23,7 @@ _loader = PrefixLoader({
     "catalogo": FileSystemLoader(APP_DIR / "modulos" / "catalogo" / "views"),
     "vacinacao": FileSystemLoader(APP_DIR / "modulos" / "vacinacao" / "views"),
     "documentos": FileSystemLoader(APP_DIR / "modulos" / "documentos" / "views"),
+    "acesso": FileSystemLoader(APP_DIR / "modulos" / "acesso" / "views"),
 })
 
 _env = Environment(loader=_loader, autoescape=select_autoescape())

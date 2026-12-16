@@ -15,6 +15,7 @@ public class CadastroAnimalDbContext(DbContextOptions<CadastroAnimalDbContext> o
     public DbSet<Tutor> Tutores => Set<Tutor>();
     public DbSet<VinculoTutela> VinculosTutela => Set<VinculoTutela>();
     public DbSet<AutorizacaoAcesso> AutorizacoesAcesso => Set<AutorizacaoAcesso>();
+    public DbSet<PedidoAcesso> PedidosAcesso => Set<PedidoAcesso>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -78,9 +79,40 @@ public class CadastroAnimalDbContext(DbContextOptions<CadastroAnimalDbContext> o
             e.Property(a => a.ClinicaId).HasColumnName("clinica_id").HasMaxLength(100).IsRequired();
             e.Property(a => a.ConcedidaPor).HasColumnName("concedida_por").HasMaxLength(100).IsRequired();
             e.Property(a => a.ConcedidaEm).HasColumnName("concedida_em");
+            e.Property(a => a.ExpiraEm).HasColumnName("expira_em");
             e.Property(a => a.RevogadaEm).HasColumnName("revogada_em");
+            e.Property(a => a.RevogadaPor).HasColumnName("revogada_por").HasMaxLength(100);
             e.HasOne<Pet>().WithMany().HasForeignKey(a => a.PetId);
+            // Uma autorização não encerrada por clínica e pet. A vencida continua aberta até
+            // o tutor autorizar de novo, quando é encerrada com revogada_em = expira_em.
             e.HasIndex(a => new { a.PetId, a.ClinicaId }).IsUnique().HasFilter("revogada_em IS NULL");
+            e.ToTable(t => t.HasCheckConstraint("ck_autorizacoes_revogacao",
+                "(revogada_em IS NULL) = (revogada_por IS NULL)"));
+        });
+
+        // Pedidos de acesso das clínicas ao tutor (ADR-007).
+        b.Entity<PedidoAcesso>(e =>
+        {
+            e.ToTable("pedidos_acesso");
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).HasColumnName("id");
+            e.Property(p => p.PetId).HasColumnName("pet_id");
+            e.Property(p => p.ClinicaId).HasColumnName("clinica_id").HasMaxLength(100).IsRequired();
+            e.Property(p => p.PedidoEm).HasColumnName("pedido_em");
+            e.Property(p => p.Situacao).HasColumnName("situacao").HasMaxLength(20).IsRequired();
+            e.Property(p => p.RespondidoEm).HasColumnName("respondido_em");
+            e.Property(p => p.RespondidoPor).HasColumnName("respondido_por").HasMaxLength(100);
+            e.HasOne<Pet>().WithMany().HasForeignKey(p => p.PetId).OnDelete(DeleteBehavior.Restrict);
+            // Só um pedido pendente por clínica e pet.
+            e.HasIndex(p => new { p.PetId, p.ClinicaId }).IsUnique().HasFilter("situacao = 'pendente'");
+            e.HasIndex(p => p.ClinicaId);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_pedidos_acesso_situacao",
+                    "situacao IN ('pendente', 'aprovado', 'recusado', 'cancelado')");
+                t.HasCheckConstraint("ck_pedidos_acesso_resposta",
+                    "(situacao = 'pendente') = (respondido_em IS NULL)");
+            });
         });
     }
 }

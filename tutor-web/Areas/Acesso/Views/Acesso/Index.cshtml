@@ -1,0 +1,120 @@
+@model AcessoPetViewModel
+@{
+    ViewData["Title"] = $"Clínicas com acesso · {Model.PetNome}";
+    string Data(DateTimeOffset? d) => d is null ? "—" : d.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+}
+
+<h1>Clínicas com acesso</h1>
+<p class="text-muted">@Model.PetNome · Só as clínicas com acesso vigente abrem o prontuário, o histórico, a saúde e os documentos compartilhados deste pet.</p>
+
+@if (TempData["Ok"] is string ok) { <div class="alert alert-success" id="msg-ok">@ok</div> }
+@if (TempData["Erro"] is string erro) { <div class="alert alert-danger" id="msg-erro">@erro</div> }
+@if (Model.AvisoClinicas is not null) { <div class="alert alert-warning" id="aviso-clinicas">@Model.AvisoClinicas</div> }
+
+@functions {
+    // Combo de prazo, usado ao aprovar um pedido e ao autorizar uma clínica.
+    static Microsoft.AspNetCore.Html.IHtmlContent Prazo(string id) =>
+        new Microsoft.AspNetCore.Html.HtmlString(
+            $"<select name=\"prazoDias\" id=\"{id}\" class=\"form-select form-select-sm d-inline-block w-auto\">"
+            + string.Concat(AcessoPetViewModel.Prazos.Select(p => $"<option value=\"{p.Dias}\">{p.Rotulo}</option>"))
+            + "</select>");
+}
+
+<h2 class="h4 mt-4">Pedidos de acesso</h2>
+@if (Model.Pendentes.Count == 0)
+{
+    <p class="text-muted" id="sem-pedidos">Nenhum pedido aguardando.</p>
+}
+else
+{
+    <table class="table align-middle" id="pedidos-pendentes">
+        <thead><tr><th>Clínica</th><th>Pedido em</th><th>Prazo e resposta</th></tr></thead>
+        <tbody>
+        @foreach (var p in Model.Pendentes)
+        {
+            <tr data-pedido="@p.Id">
+                <td>@p.ClinicaNome</td>
+                <td>@Data(p.PedidoEm)</td>
+                <td>
+                    <form method="post" asp-action="Aprovar" asp-route-petId="@Model.PetId" asp-route-id="@p.Id" class="d-inline">
+                        @Prazo($"prazo-{p.Id}")
+                        <button type="submit" class="btn btn-success btn-sm">Aprovar</button>
+                    </form>
+                    <form method="post" asp-action="Recusar" asp-route-petId="@Model.PetId" asp-route-id="@p.Id" class="d-inline">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Recusar</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+<h2 class="h4 mt-4">Com acesso agora</h2>
+@if (Model.Vigentes.Count == 0)
+{
+    <p class="text-muted" id="sem-acesso">Nenhuma clínica tem acesso a este pet.</p>
+}
+else
+{
+    <table class="table align-middle" id="clinicas-com-acesso">
+        <thead><tr><th>Clínica</th><th>Origem</th><th>Desde</th><th>Vale até</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var a in Model.Vigentes)
+        {
+            <tr data-autorizacao="@a.Id">
+                <td>@a.ClinicaNome</td>
+                <td>@a.Origem</td>
+                <td>@Data(a.ConcedidaEm)</td>
+                <td>@(a.ExpiraEm is null ? "Sem prazo" : Data(a.ExpiraEm))</td>
+                <td>
+                    <form method="post" asp-action="Revogar" asp-route-petId="@Model.PetId" asp-route-id="@a.Id" class="d-inline">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Revogar</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+
+<h2 class="h4 mt-4">Autorizar uma clínica</h2>
+<form method="post" asp-action="Autorizar" asp-route-petId="@Model.PetId" id="form-autorizar" class="row g-2 align-items-end">
+    <div class="col-auto">
+        <label for="clinicaId" class="form-label">Clínica</label>
+        <select name="clinicaId" id="clinicaId" class="form-select" disabled="@(Model.AvisoClinicas is not null)">
+            @foreach (var c in Model.ClinicasParaAutorizar)
+            {
+                <option value="@c.Id">@c.NomeFantasia · @c.Cidade/@c.Uf@(Model.ComAcesso.Contains(c.Id.ToString()) ? " (já tem acesso: renovar)" : "")</option>
+            }
+        </select>
+    </div>
+    <div class="col-auto">
+        <label class="form-label" for="prazo-novo">Prazo</label><br />
+        @Prazo("prazo-novo")
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary" disabled="@(Model.AvisoClinicas is not null)">Autorizar</button>
+    </div>
+</form>
+<p class="small text-muted mt-1">Para renovar ou mudar o prazo de uma clínica que já tem acesso, autorize-a de novo: a autorização atual é substituída pela nova.</p>
+
+@if (Model.Encerradas.Count > 0 || Model.PedidosRespondidos.Count > 0)
+{
+    <h2 class="h4 mt-4">Histórico</h2>
+    <table class="table table-sm" id="historico-acesso">
+        <thead><tr><th>Clínica</th><th>O quê</th><th>Início</th><th>Fim</th></tr></thead>
+        <tbody>
+        @foreach (var a in Model.Encerradas)
+        {
+            <tr><td>@a.ClinicaNome</td><td>Acesso · @a.SituacaoRotulo</td><td>@Data(a.ConcedidaEm)</td><td>@Data(a.EncerradaEm)</td></tr>
+        }
+        @foreach (var p in Model.PedidosRespondidos)
+        {
+            <tr><td>@p.ClinicaNome</td><td>Pedido · @p.SituacaoRotulo</td><td>@Data(p.PedidoEm)</td><td>@Data(p.RespondidoEm)</td></tr>
+        }
+        </tbody>
+    </table>
+}
+
+<a asp-area="Pets" asp-controller="Pets" asp-action="Detalhe" asp-route-id="@Model.PetId" class="btn btn-outline-primary">Voltar ao pet</a>

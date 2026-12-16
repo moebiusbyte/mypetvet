@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using TutorWeb.Areas.Acesso.Services;
 using TutorWeb.Areas.Pets.Models;
 using TutorWeb.Areas.Pets.Services;
 using TutorWeb.Core;
@@ -8,7 +9,7 @@ using TutorWeb.Integracoes.CadastroAnimal;
 namespace TutorWeb.Areas.Pets.Controllers;
 
 [Area("Pets")]
-public class PetsController(PetsService pets, TutorAtual tutorAtual) : Controller
+public class PetsController(PetsService pets, AcessoService acesso, TutorAtual tutorAtual) : Controller
 {
     private Guid TutorId => tutorAtual.Id!.Value;
 
@@ -25,7 +26,10 @@ public class PetsController(PetsService pets, TutorAtual tutorAtual) : Controlle
     {
         try
         {
-            return View(await pets.MeusPetsAsync(TutorId));
+            var meus = await pets.MeusPetsAsync(TutorId);
+            // Pedidos de acesso das clínicas aguardando o tutor (ADR-007): sem notificações, o aviso fica aqui.
+            ViewData["Pendentes"] = await acesso.PendentesPorPetAsync(TutorId);
+            return View(meus);
         }
         catch (CadastroAnimalException e)
         {
@@ -71,6 +75,7 @@ public class PetsController(PetsService pets, TutorAtual tutorAtual) : Controlle
             var pet = await pets.ConsultarAsync(id, TutorId);
             if (pet is null) return NotFound();
             ViewData["Novo"] = novo;
+            ViewData["PedidosPendentes"] = (await acesso.PendentesPorPetAsync(TutorId)).GetValueOrDefault(id);
             (ViewData["Historico"], ViewData["AvisoHistorico"]) = await pets.HistoricoAsync(id, TutorId);
             return View(pet);
         }
